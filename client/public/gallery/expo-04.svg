@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" fill="none">
+  <defs>
+    <linearGradient id="bg4" x1="0" y1="0" x2="800" y2="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B2253"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="520" fill="url(#bg4)"/>
+  <circle cx="400" cy="240" r="190" fill="#F59E0B" opacity="0.12"/>
+  <!-- Quadcopter drone geometric motif -->
+  <line x1="250" y1="180" x2="550" y2="300" stroke="#93C5FD" stroke-width="8" stroke-linecap="round"/>
+  <line x1="550" y1="180" x2="250" y2="300" stroke="#93C5FD" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="250" cy="180" r="46" stroke="#F59E0B" stroke-width="4" stroke-dasharray="10 8" fill="#0B2253" fill-opacity="0.5"/>
+  <circle cx="550" cy="180" r="46" stroke="#F59E0B" stroke-width="4" stroke-dasharray="10 8" fill="#0B2253" fill-opacity="0.5"/>
+  <circle cx="250" cy="300" r="46" stroke="#F59E0B" stroke-width="4" stroke-dasharray="10 8" fill="#0B2253" fill-opacity="0.5"/>
+  <circle cx="550" cy="300" r="46" stroke="#F59E0B" stroke-width="4" stroke-dasharray="10 8" fill="#0B2253" fill-opacity="0.5"/>
+  <rect x="352" y="206" width="96" height="68" rx="20" fill="#1E3A8A" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="400" cy="240" r="16" fill="#F59E0B"/>
+  <circle cx="400" cy="240" r="6" fill="#0B2253"/>
+  <rect x="52" y="44" width="166" height="32" rx="16" fill="#FEF3C7" fill-opacity="0.18" stroke="#F59E0B" stroke-opacity="0.6"/>
+  <text x="135" y="65" text-anchor="middle" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#FEF3C7">EXPO 1.0 • PHOTO 04</text>
+  <text x="52" y="468" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="22" font-weight="800" fill="#FFFFFF">Robotics &amp; Drone Arena</text>
+  <text x="52" y="494" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="14" fill="#CBD5E1">Replace with real photo in /client/public/gallery/expo-04.svg</text>
+</svg>

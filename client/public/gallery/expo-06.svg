@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" fill="none">
+  <defs>
+    <linearGradient id="bg6" x1="0" y1="0" x2="800" y2="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B2253"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <radialGradient id="glow6" cx="0.5" cy="0.4" r="0.5">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="520" fill="url(#bg6)"/>
+  <rect width="800" height="520" fill="url(#glow6)"/>
+  <!-- Trophy motif -->
+  <path d="M320 140H480V220C480 264 444 298 400 298C356 298 320 264 320 220V140Z" fill="#F59E0B" stroke="#FEF3C7" stroke-width="3"/>
+  <path d="M320 162H276C276 205 294 232 320 236" stroke="#FEF3C7" stroke-width="6" stroke-linecap="round"/>
+  <path d="M480 162H524C524 205 506 232 480 236" stroke="#FEF3C7" stroke-width="6" stroke-linecap="round"/>
+  <rect x="382" y="298" width="36" height="52" fill="#D97706"/>
+  <rect x="330" y="350" width="140" height="28" rx="8" fill="#FEF3C7"/>
+  <text x="400" y="222" text-anchor="middle" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="28" font-weight="800" fill="#0B2253">₹20K</text>
+  <text x="400" y="246" text-anchor="middle" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="11" font-weight="800" fill="#0B2253" letter-spacing="1">PRIZE POOL</text>
+  <rect x="52" y="44" width="166" height="32" rx="16" fill="#FEF3C7" fill-opacity="0.18" stroke="#F59E0B" stroke-opacity="0.6"/>
+  <text x="135" y="65" text-anchor="middle" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#FEF3C7">EXPO 1.0 • PHOTO 06</text>
+  <text x="52" y="468" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="22" font-weight="800" fill="#FFFFFF">Valedictory &amp; Prize Distribution</text>
+  <text x="52" y="494" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="14" fill="#CBD5E1">Replace with real photo in /client/public/gallery/expo-06.svg</text>
+</svg>

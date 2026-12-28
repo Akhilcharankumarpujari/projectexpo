@@ -1,0 +1,229 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    background-color: #f8fafc;
+    color: #0f172a;
+    scroll-padding-top: 84px;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+}
+
+/* Subtle dot-grid accent for Hero */
+.hero-grid-bg {
+  background-image: radial-gradient(rgba(11, 34, 83, 0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* =========================================================
+ * Gallery Marquee (explicit CSS keyframes, true LTR loop)
+ * ========================================================= */
+@keyframes expo-marquee-ltr {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0%, 0, 0);
+  }
+}
+
+.expo-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: expo-marquee-ltr 28s linear infinite;
+}
+
+/* Subtle edge fade masks for gallery */
+.marquee-mask {
+  mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
+}
+
+/* =========================================================
+ * CTA Shimmer / Shine Sweep
+ * ========================================================= */
+@keyframes cta-shimmer {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  45%,
+  100% {
+    transform: translateX(260%) skewX(-20deg);
+  }
+}
+
+.btn-shimmer {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.btn-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.28),
+    transparent
+  );
+  transform: translateX(-140%) skewX(-20deg);
+  animation: cta-shimmer 4.2s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.btn-shimmer:hover::after {
+  animation-duration: 1.4s;
+}
+
+/* Gentle hover glow for primary navy CTA */
+.btn-cta-glow:hover {
+  box-shadow: 0 14px 28px -8px rgba(11, 34, 83, 0.42),
+    0 0 0 3px rgba(245, 158, 11, 0.18);
+}
+
+/* =========================================================
+ * Scroll-Reveal Animations
+ * ========================================================= */
+.reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* =========================================================
+ * Registration Page & Micro-Interaction Keyframes
+ * ========================================================= */
+@keyframes page-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes step-slide-forward {
+  0% {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes step-slide-back {
+  0% {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes teammate-in {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes shake-x {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  18% {
+    transform: translateX(-6px);
+  }
+  36% {
+    transform: translateX(6px);
+  }
+  54% {
+    transform: translateX(-4px);
+  }
+  72% {
+    transform: translateX(4px);
+  }
+  90% {
+    transform: translateX(-2px);
+  }
+}
+
+@keyframes pop-bounce {
+  0% {
+    opacity: 0;
+    transform: scale(0.76);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  78% {
+    transform: scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-page-enter {
+  animation: page-enter 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-step-forward {
+  animation: step-slide-forward 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-step-back {
+  animation: step-slide-back 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-teammate-in {
+  animation: teammate-in 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-shake {
+  animation: shake-x 0.42s ease-in-out both;
+}
+
+.animate-pop-bounce {
+  animation: pop-bounce 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Form input consistency with smooth focus ring transition */
+.form-input {
+  @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-all duration-200 focus:border-navy focus:outline-none focus:ring-4 focus:ring-navy/10;
+}
+
+.form-input-error {
+  @apply border-red-400 bg-red-50/20 focus:border-red-500 focus:ring-red-100;
+}

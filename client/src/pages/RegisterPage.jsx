@@ -1,0 +1,1282 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import QRCode from 'qrcode';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  ExternalLink,
+  ImagePlus,
+  Loader2,
+  RefreshCw,
+  ShieldCheck,
+  Smartphone,
+  User,
+  Users,
+} from 'lucide-react';
+import { ExpoTitle } from '../components/BrandMark';
+import { Footer } from '../components/Footer';
+import { Toast } from '../components/Toast';
+import {
+  ORIGINAL_FEE,
+  REGISTRATION_FEE,
+  UPI_ID,
+  buildApiUrl,
+  buildUpiIntentUrl,
+} from '../config/env';
+
+const YEARS = ['1st Year', '2nd Year', '3rd Year', '4th Year'];
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE_REGEX = /^\d{10}$/;
+const UTR_REGEX = /^\d{12}$/;
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const MAX_FILE_BYTES = 2 * 1024 * 1024;
+
+const createEmptyTeammate = () => ({
+  name: '',
+  phone: '',
+  email: '',
+  year: '',
+  collegeName: '',
+  sameCollege: false,
+});
+
+const formatIST = (dateStr) =>
+  new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(dateStr));
+
+function FieldError({ message, shakeKey }) {
+  if (!message) return null;
+  return (
+    <p
+      key={shakeKey}
+      className="animate-shake mt-1 flex items-center gap-1 text-xs font-medium text-red-600"
+    >
+      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+      {message}
+    </p>
+  );
+}
+
+function Stepper({ currentStep }) {
+  if (currentStep === 3) return null;
+  const steps = [
+    { id: 1, title: 'Step 1: Team Details', short: 'Team Details' },
+    { id: 2, title: 'Step 2: UPI Payment', short: 'UPI Payment' },
+  ];
+
+  return (
+    <div className="mb-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-card sm:px-6 sm:py-5">
+      <div className="flex items-center justify-between gap-3">
+        {steps.map((step, idx) => {
+          const isCompleted = currentStep > step.id;
+          const isActive = currentStep === step.id;
+          return (
+            <div key={step.id} className="flex flex-1 items-center gap-3">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-extrabold transition-all duration-300 ${
+                    isCompleted
+                      ? 'scale-100 bg-emerald-600 text-white shadow-sm'
+                      : isActive
+                        ? 'scale-105 bg-navy text-white ring-4 ring-navy/15'
+                        : 'scale-95 bg-slate-100 text-slate-400'
+                  }`}
+                >
+                  {isCompleted ? <Check className="h-4.5 w-4.5 animate-pop-bounce" /> : step.id}
+                </div>
+                <div className="min-w-0">
+                  <p
+                    className={`hidden text-sm font-bold transition-colors duration-300 sm:block ${
+                      isActive || isCompleted ? 'text-navy' : 'text-slate-400'
+                    }`}
+                  >
+                    {step.title}
+                  </p>
+                  <p
+                    className={`text-xs font-bold transition-colors duration-300 sm:hidden ${
+                      isActive || isCompleted ? 'text-navy' : 'text-slate-400'
+                    }`}
+                  >
+                    {step.short}
+                  </p>
+                </div>
+              </div>
+              {idx === 0 && (
+                <div className="mx-2 h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className={`h-full rounded-full bg-gradient-to-r from-navy to-[#6D28D9] transition-all duration-500 ease-out ${
+                      currentStep >= 2 ? 'w-full' : 'w-0'
+                    }`}
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function RegisterPage() {
+  const [step, setStep] = useState(1);
+  const [stepDirection, setStepDirection] = useState('forward');
+  const [shakeNonce, setShakeNonce] = useState(0);
+  const [toast, setToast] = useState(null);
+
+  // Step 1 form state
+  const [teamName, setTeamName] = useState('');
+  const [totalMembers, setTotalMembers] = useState(2);
+  const [teamLead, setTeamLead] = useState({
+    name: '',
+    rollNo: '',
+    email: '',
+    phone: '',
+    year: '',
+    collegeName: '',
+  });
+  // Always keep 3 slots so toggling team size (3 -> 2 -> 3) preserves entered data
+  const [teammateSlots, setTeammateSlots] = useState([
+    createEmptyTeammate(),
+    createEmptyTeammate(),
+    createEmptyTeammate(),
+  ]);
+  const [errors, setErrors] = useState({});
+
+  // Step 2 payment state
+  const [screenshotFile, setScreenshotFile] = useState(null);
+  const [screenshotPreview, setScreenshotPreview] = useState('');
+  const [isDragging, setIsDragging] = useState(false);
+  const [transactionId, setTransactionId] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const fileInputRef = useRef(null);
+
+  // UPI QR state (prefers /upi-qr.png, falls back to dynamic QR from VITE_UPI_ID)
+  const upiIntentUrl = useMemo(() => buildUpiIntentUrl(), []);
+  const [useStaticQr, setUseStaticQr] = useState(true);
+  const [generatedQrUrl, setGeneratedQrUrl] = useState('');
+
+  // Step 3 confirmation state
+  const [submittedRecord, setSubmittedRecord] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    QRCode.toDataURL(upiIntentUrl, {
+      width: 360,
+      margin: 2,
+      color: {
+        dark: '#0B2253',
+        light: '#FFFFFF',
+      },
+    })
+      .then((url) => {
+        if (active) setGeneratedQrUrl(url);
+      })
+      .catch(() => {
+        // Ignore QR generation error
+      });
+    return () => {
+      active = false;
+    };
+  }, [upiIntentUrl]);
+
+  // Keep synced teammate college names updated when Lead college changes
+  useEffect(() => {
+    setTeammateSlots((prev) =>
+      prev.map((slot) =>
+        slot.sameCollege ? { ...slot, collegeName: teamLead.collegeName } : slot
+      )
+    );
+  }, [teamLead.collegeName]);
+
+  // Cleanup object URL for image preview
+  useEffect(() => {
+    return () => {
+      if (screenshotPreview) {
+        URL.revokeObjectURL(screenshotPreview);
+      }
+    };
+  }, [screenshotPreview]);
+
+  const activeQrSrc = useStaticQr ? '/upi-qr.png' : generatedQrUrl;
+  const activeTeammateCount = Math.max(0, totalMembers - 1);
+
+  const clearError = (key) => {
+    setErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const updateLeadField = (field, value) => {
+    const nextValue =
+      field === 'rollNo'
+        ? value.toUpperCase()
+        : field === 'phone'
+          ? value.replace(/\D/g, '').slice(0, 10)
+          : value;
+    setTeamLead((prev) => ({ ...prev, [field]: nextValue }));
+    clearError(`lead.${field}`);
+  };
+
+  const updateTeammateField = (slotIndex, field, value) => {
+    setTeammateSlots((prev) =>
+      prev.map((slot, idx) => {
+        if (idx !== slotIndex) return slot;
+        if (field === 'sameCollege') {
+          return {
+            ...slot,
+            sameCollege: value,
+            collegeName: value ? teamLead.collegeName : slot.collegeName,
+          };
+        }
+        const nextValue =
+          field === 'phone' ? value.replace(/\D/g, '').slice(0, 10) : value;
+        return {
+          ...slot,
+          [field]: nextValue,
+          ...(field === 'collegeName' ? { sameCollege: false } : {}),
+        };
+      })
+    );
+    clearError(`m${slotIndex}.${field}`);
+    if (field === 'sameCollege' && value) {
+      clearError(`m${slotIndex}.collegeName`);
+    }
+  };
+
+  const validateStep1 = () => {
+    const nextErrors = {};
+
+    if (!teamName.trim() || teamName.trim().length < 2) {
+      nextErrors.teamName = 'Please enter a valid team name (min 2 characters).';
+    }
+
+    if (!teamLead.name.trim() || teamLead.name.trim().length < 2) {
+      nextErrors['lead.name'] = 'Team Lead full name is required.';
+    }
+    if (!teamLead.rollNo.trim() || teamLead.rollNo.trim().length < 3) {
+      nextErrors['lead.rollNo'] = 'Roll number is required.';
+    }
+    if (!EMAIL_REGEX.test(teamLead.email.trim())) {
+      nextErrors['lead.email'] = 'Enter a valid email address.';
+    }
+    if (!PHONE_REGEX.test(teamLead.phone.trim())) {
+      nextErrors['lead.phone'] = 'Enter a 10-digit WhatsApp/phone number.';
+    }
+    if (!teamLead.year) {
+      nextErrors['lead.year'] = 'Select year of study.';
+    }
+    if (!teamLead.collegeName.trim() || teamLead.collegeName.trim().length < 2) {
+      nextErrors['lead.collegeName'] = 'College name is required.';
+    }
+
+    for (let i = 0; i < activeTeammateCount; i += 1) {
+      const m = teammateSlots[i];
+      if (!m.name.trim() || m.name.trim().length < 2) {
+        nextErrors[`m${i}.name`] = 'Full name is required.';
+      }
+      if (!PHONE_REGEX.test(m.phone.trim())) {
+        nextErrors[`m${i}.phone`] = 'Enter a 10-digit phone number.';
+      }
+      if (!EMAIL_REGEX.test(m.email.trim())) {
+        nextErrors[`m${i}.email`] = 'Enter a valid email address.';
+      }
+      if (!m.year) {
+        nextErrors[`m${i}.year`] = 'Select year of study.';
+      }
+      if (!m.collegeName.trim() || m.collegeName.trim().length < 2) {
+        nextErrors[`m${i}.collegeName`] = 'College name is required.';
+      }
+    }
+
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const handleProceedToPayment = (e) => {
+    e.preventDefault();
+    if (!validateStep1()) {
+      setShakeNonce((prev) => prev + 1);
+      setToast({
+        type: 'error',
+        message: 'Please fix the highlighted team details before proceeding.',
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    setSubmitError('');
+    setStepDirection('forward');
+    setStep(2);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const processSelectedFile = (file) => {
+    if (!file) return;
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      setErrors((prev) => ({
+        ...prev,
+        screenshot: 'Only JPG, PNG, or WebP images are allowed.',
+      }));
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      setErrors((prev) => ({
+        ...prev,
+        screenshot: 'File is too large. Maximum allowed size is 2 MB.',
+      }));
+      return;
+    }
+
+    if (screenshotPreview) {
+      URL.revokeObjectURL(screenshotPreview);
+    }
+
+    setScreenshotFile(file);
+    setScreenshotPreview(URL.createObjectURL(file));
+    clearError('screenshot');
+    setSubmitError('');
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer?.files?.[0];
+    processSelectedFile(file);
+  };
+
+  const handleCopyUpi = async () => {
+    try {
+      await navigator.clipboard.writeText(UPI_ID);
+      setToast({ type: 'success', message: `Copied UPI ID: ${UPI_ID}` });
+    } catch {
+      setToast({ type: 'info', message: `UPI ID: ${UPI_ID}` });
+    }
+  };
+
+  const handleDownloadQr = () => {
+    if (!activeQrSrc) {
+      setToast({ type: 'error', message: 'QR code is still loading. Please try again.' });
+      return;
+    }
+    const link = document.createElement('a');
+    link.href = activeQrSrc;
+    link.download = 'mega-project-expo-2-upi-qr.png';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setToast({ type: 'success', message: 'UPI QR code downloaded.' });
+  };
+
+  const handleSubmitRegistration = async (e) => {
+    e.preventDefault();
+    const nextErrors = {};
+
+    if (!screenshotFile) {
+      nextErrors.screenshot = 'Please upload your UPI payment screenshot.';
+    }
+    if (!UTR_REGEX.test(transactionId)) {
+      nextErrors.transactionId = 'Enter the exact 12-digit numeric Transaction ID (UTR).';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors((prev) => ({ ...prev, ...nextErrors }));
+      setShakeNonce((prev) => prev + 1);
+      setToast({ type: 'error', message: 'Please provide screenshot and 12-digit UTR number.' });
+      return;
+    }
+
+    setIsSubmitting(true);
+    setSubmitError('');
+
+    try {
+      const formData = new FormData();
+      formData.append('teamName', teamName.trim());
+      formData.append('totalMembers', String(totalMembers));
+      formData.append(
+        'teamLead',
+        JSON.stringify({
+          name: teamLead.name.trim(),
+          rollNo: teamLead.rollNo.trim().toUpperCase(),
+          email: teamLead.email.trim().toLowerCase(),
+          phone: teamLead.phone.trim(),
+          year: teamLead.year,
+          collegeName: teamLead.collegeName.trim(),
+        })
+      );
+      formData.append(
+        'teammates',
+        JSON.stringify(
+          teammateSlots.slice(0, activeTeammateCount).map((m) => ({
+            name: m.name.trim(),
+            phone: m.phone.trim(),
+            email: m.email.trim().toLowerCase(),
+            year: m.year,
+            collegeName: m.collegeName.trim(),
+          }))
+        )
+      );
+      formData.append('transactionId', transactionId);
+      formData.append('screenshot', screenshotFile);
+
+      const response = await fetch(buildApiUrl('/api/register'), {
+        method: 'POST',
+        body: formData,
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Unable to submit registration. Please try again.');
+      }
+
+      setSubmittedRecord(data.registration);
+      setStep(3);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      setSubmitError(err.message || 'Network error. Please check your connection and try again.');
+      setToast({ type: 'error', message: err.message || 'Submission failed.' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const resetForNewTeam = () => {
+    setTeamName('');
+    setTotalMembers(2);
+    setTeamLead({ name: '', rollNo: '', email: '', phone: '', year: '', collegeName: '' });
+    setTeammateSlots([createEmptyTeammate(), createEmptyTeammate(), createEmptyTeammate()]);
+    setErrors({});
+    if (screenshotPreview) URL.revokeObjectURL(screenshotPreview);
+    setScreenshotFile(null);
+    setScreenshotPreview('');
+    setTransactionId('');
+    setSubmitError('');
+    setSubmittedRecord(null);
+    setStep(1);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  return (
+    <div className="flex min-h-screen flex-col bg-canvas">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-navy shadow-sm transition-colors hover:bg-slate-50 sm:px-3.5 sm:text-sm"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span className="hidden sm:inline">Back to Event Home</span>
+            <span className="sm:hidden">Home</span>
+          </Link>
+
+          <Link to="/" className="hidden sm:block">
+            <ExpoTitle size="compact" className="text-sm" />
+          </Link>
+
+          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#D97706] bg-gradient-to-r from-[#FDE68A] to-[#FBBF24] px-3 py-1 text-xs font-extrabold text-navy shadow-sm">
+            <span className="hidden rounded bg-[#6D28D9] px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-white sm:inline">
+              Early Bird
+            </span>
+            <span>₹{REGISTRATION_FEE}</span>
+            {ORIGINAL_FEE > REGISTRATION_FEE && (
+              <span className="text-[10px] font-bold text-slate-600 line-through decoration-red-500">
+                ₹{ORIGINAL_FEE}
+              </span>
+            )}
+          </span>
+        </div>
+      </header>
+
+      <main className="animate-page-enter mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
+        {step !== 3 && (
+          <div className="mb-6">
+            <h1 className="text-2xl font-extrabold tracking-tight text-navy sm:text-3xl">
+              Team Registration
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Complete your Mega Project Expo 2.0 entry in two quick steps.
+            </p>
+          </div>
+        )}
+
+        <Stepper currentStep={step} />
+
+        {/* STEP 1: TEAM DETAILS */}
+        {step === 1 && (
+          <form
+            key="step-1"
+            onSubmit={handleProceedToPayment}
+            noValidate
+            className={`space-y-6 ${
+              stepDirection === 'back' ? 'animate-step-back' : 'animate-step-forward'
+            }`}
+          >
+            {/* Team Info Card */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card sm:p-7">
+              <div className="mb-5 flex items-center gap-2.5">
+                <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-navy-soft text-navy">
+                  <Users className="h-4.5 w-4.5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-navy">Team Information</h2>
+                  <p className="text-xs text-slate-500">Choose your team name and size (1–4 members)</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="teamName" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600">
+                    Team Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="teamName"
+                    type="text"
+                    placeholder="e.g., Innovators Hub"
+                    value={teamName}
+                    onChange={(e) => {
+                      setTeamName(e.target.value);
+                      clearError('teamName');
+                    }}
+                    className={`form-input ${errors.teamName ? 'form-input-error' : ''}`}
+                  />
+                  <FieldError message={errors.teamName} />
+                </div>
+
+                <div>
+                  <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600">
+                    Total Members <span className="text-red-500">*</span>
+                  </span>
+                  <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Total team members">
+                    {[1, 2, 3, 4].map((count) => {
+                      const active = totalMembers === count;
+                      return (
+                        <button
+                          key={count}
+                          type="button"
+                          onClick={() => setTotalMembers(count)}
+                          aria-pressed={active}
+                          className={`flex flex-col items-center justify-center rounded-xl border py-2 text-sm font-bold transition-all ${
+                            active
+                              ? 'border-navy bg-navy text-white shadow-sm'
+                              : 'border-slate-200 bg-canvas text-slate-700 hover:border-navy/30 hover:bg-white'
+                          }`}
+                        >
+                          <span>{count}</span>
+                          <span className={`text-[10px] font-medium ${active ? 'text-gold' : 'text-slate-400'}`}>
+                            {count === 1 ? 'Solo' : 'Members'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Team Lead Card */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card sm:p-7">
+              <div className="mb-5 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gold-soft text-gold-dark">
+                    <User className="h-4.5 w-4.5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-navy">Team Lead (Member 1)</h2>
+                    <p className="text-xs text-slate-500">Primary point of contact for event updates</p>
+                  </div>
+                </div>
+                <span className="rounded-full bg-navy-soft px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-navy">
+                  Lead
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="lead-name" className="mb-1.5 block text-xs font-bold text-slate-700">
+                    Full Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="lead-name"
+                    type="text"
+                    placeholder="Enter full name"
+                    value={teamLead.name}
+                    onChange={(e) => updateLeadField('name', e.target.value)}
+                    className={`form-input ${errors['lead.name'] ? 'form-input-error' : ''}`}
+                  />
+                  <FieldError message={errors['lead.name']} />
+                </div>
+
+                <div>
+                  <label htmlFor="lead-roll" className="mb-1.5 block text-xs font-bold text-slate-700">
+                    Roll Number <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="lead-roll"
+                    type="text"
+                    placeholder="e.g., 23981A0401"
+                    value={teamLead.rollNo}
+                    onChange={(e) => updateLeadField('rollNo', e.target.value)}
+                    className={`form-input uppercase ${errors['lead.rollNo'] ? 'form-input-error' : ''}`}
+                  />
+                  <FieldError message={errors['lead.rollNo']} />
+                </div>
+
+                <div>
+                  <label htmlFor="lead-email" className="mb-1.5 block text-xs font-bold text-slate-700">
+                    Email ID <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="lead-email"
+                    type="email"
+                    placeholder="lead@college.edu"
+                    value={teamLead.email}
+                    onChange={(e) => updateLeadField('email', e.target.value)}
+                    className={`form-input ${errors['lead.email'] ? 'form-input-error' : ''}`}
+                  />
+                  <FieldError message={errors['lead.email']} />
+                </div>
+
+                <div>
+                  <label htmlFor="lead-phone" className="mb-1.5 block text-xs font-bold text-slate-700">
+                    Phone / WhatsApp Number <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="lead-phone"
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    placeholder="10-digit mobile number"
+                    value={teamLead.phone}
+                    onChange={(e) => updateLeadField('phone', e.target.value)}
+                    className={`form-input tabular-nums ${errors['lead.phone'] ? 'form-input-error' : ''}`}
+                  />
+                  <FieldError message={errors['lead.phone']} />
+                </div>
+
+                <div>
+                  <label htmlFor="lead-year" className="mb-1.5 block text-xs font-bold text-slate-700">
+                    Year of Study <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    id="lead-year"
+                    value={teamLead.year}
+                    onChange={(e) => updateLeadField('year', e.target.value)}
+                    className={`form-input ${errors['lead.year'] ? 'form-input-error' : ''}`}
+                  >
+                    <option value="">Select year</option>
+                    {YEARS.map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                  <FieldError message={errors['lead.year']} />
+                </div>
+
+                <div>
+                  <label htmlFor="lead-college" className="mb-1.5 block text-xs font-bold text-slate-700">
+                    College Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="lead-college"
+                    type="text"
+                    placeholder="e.g., Raghu Engineering College"
+                    value={teamLead.collegeName}
+                    onChange={(e) => updateLeadField('collegeName', e.target.value)}
+                    className={`form-input ${errors['lead.collegeName'] ? 'form-input-error' : ''}`}
+                  />
+                  <FieldError message={errors['lead.collegeName']} />
+                </div>
+              </div>
+            </div>
+
+            {/* Dynamic Teammates Section (Members 2 to N) */}
+            {activeTeammateCount > 0 && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between px-1">
+                  <h2 className="text-sm font-extrabold uppercase tracking-wider text-navy">
+                    Teammate Details ({activeTeammateCount}{' '}
+                    {activeTeammateCount === 1 ? 'Additional Member' : 'Additional Members'})
+                  </h2>
+                  <span className="text-xs text-slate-500">All fields required</span>
+                </div>
+
+                {teammateSlots.slice(0, activeTeammateCount).map((member, slotIdx) => {
+                  const memberNum = slotIdx + 2;
+                  return (
+                    <div
+                      key={memberNum}
+                      style={{ animationDelay: `${slotIdx * 60}ms` }}
+                      className="animate-teammate-in rounded-2xl border border-slate-200 bg-white p-5 shadow-card transition-colors duration-200 hover:border-[#0B2253]/25 sm:p-6"
+                    >
+                      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-navy text-xs font-extrabold text-white">
+                            {memberNum}
+                          </span>
+                          <h3 className="text-sm font-bold text-navy">Member {memberNum}</h3>
+                        </div>
+
+                        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-navy-soft hover:text-navy">
+                          <input
+                            type="checkbox"
+                            checked={member.sameCollege}
+                            onChange={(e) =>
+                              updateTeammateField(slotIdx, 'sameCollege', e.target.checked)
+                            }
+                            className="h-3.5 w-3.5 rounded border-slate-300 text-navy focus:ring-navy"
+                          />
+                          Same college as Team Lead
+                        </label>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                          <label
+                            htmlFor={`m${memberNum}-name`}
+                            className="mb-1.5 block text-xs font-bold text-slate-700"
+                          >
+                            Full Name <span className="text-red-500">*</span>
+                          </label>
+                          <input
+                            id={`m${memberNum}-name`}
+                            type="text"
+                            placeholder="Enter full name"
+                            value={member.name}
+                            onChange={(e) =>
+                              updateTeammateField(slotIdx, 'name', e.target.value)
+                            }
+                            className={`form-input ${errors[`m${slotIdx}.name`] ? 'form-input-error' : ''}`}
+                          />
+                          <FieldError message={errors[`m${slotIdx}.name`]} />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor={`m${memberNum}-phone`}
+                            className="mb-1.5 block text-xs font-bold text-slate-700"
+                          >
+                            Phone Number <span className="text-red-500">*</span>
+                          </label>
+                          <input
+                            id={`m${memberNum}-phone`}
+                            type="tel"
+                            inputMode="numeric"
+                            maxLength={10}
+                            placeholder="10-digit mobile number"
+                            value={member.phone}
+                            onChange={(e) =>
+                              updateTeammateField(slotIdx, 'phone', e.target.value)
+                            }
+                            className={`form-input tabular-nums ${errors[`m${slotIdx}.phone`] ? 'form-input-error' : ''}`}
+                          />
+                          <FieldError message={errors[`m${slotIdx}.phone`]} />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor={`m${memberNum}-email`}
+                            className="mb-1.5 block text-xs font-bold text-slate-700"
+                          >
+                            Email ID <span className="text-red-500">*</span>
+                          </label>
+                          <input
+                            id={`m${memberNum}-email`}
+                            type="email"
+                            placeholder="member@college.edu"
+                            value={member.email}
+                            onChange={(e) =>
+                              updateTeammateField(slotIdx, 'email', e.target.value)
+                            }
+                            className={`form-input ${errors[`m${slotIdx}.email`] ? 'form-input-error' : ''}`}
+                          />
+                          <FieldError message={errors[`m${slotIdx}.email`]} />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor={`m${memberNum}-year`}
+                            className="mb-1.5 block text-xs font-bold text-slate-700"
+                          >
+                            Year of Study <span className="text-red-500">*</span>
+                          </label>
+                          <select
+                            id={`m${memberNum}-year`}
+                            value={member.year}
+                            onChange={(e) =>
+                              updateTeammateField(slotIdx, 'year', e.target.value)
+                            }
+                            className={`form-input ${errors[`m${slotIdx}.year`] ? 'form-input-error' : ''}`}
+                          >
+                            <option value="">Select year</option>
+                            {YEARS.map((y) => (
+                              <option key={y} value={y}>
+                                {y}
+                              </option>
+                            ))}
+                          </select>
+                          <FieldError message={errors[`m${slotIdx}.year`]} />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label
+                            htmlFor={`m${memberNum}-college`}
+                            className="mb-1.5 block text-xs font-bold text-slate-700"
+                          >
+                            College Name <span className="text-red-500">*</span>
+                          </label>
+                          <input
+                            id={`m${memberNum}-college`}
+                            type="text"
+                            placeholder="Enter college name"
+                            value={member.collegeName}
+                            disabled={member.sameCollege}
+                            onChange={(e) =>
+                              updateTeammateField(slotIdx, 'collegeName', e.target.value)
+                            }
+                            className={`form-input ${
+                              member.sameCollege ? 'cursor-not-allowed bg-slate-50 text-slate-600' : ''
+                            } ${errors[`m${slotIdx}.collegeName`] ? 'form-input-error' : ''}`}
+                          />
+                          <FieldError message={errors[`m${slotIdx}.collegeName`]} />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex flex-col-reverse items-stretch justify-between gap-3 pt-2 sm:flex-row sm:items-center">
+              <p className="text-center text-xs text-slate-500 sm:text-left">
+                Amount payable in Step 2:{' '}
+                <strong className="font-extrabold text-navy">₹{REGISTRATION_FEE}</strong> per team
+              </p>
+              <button
+                type="submit"
+                className="btn-shimmer btn-cta-glow inline-flex items-center justify-center gap-2 rounded-2xl bg-navy px-7 py-3.5 text-sm font-bold text-white shadow-navy transition-all duration-200 hover:-translate-y-0.5 hover:bg-navy-hover sm:text-base"
+              >
+                <span className="relative z-10 inline-flex items-center gap-2">
+                  Proceed to Payment
+                  <ArrowRight className="h-4.5 w-4.5" />
+                </span>
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* STEP 2: UPI PAYMENT & VERIFICATION */}
+        {step === 2 && (
+          <form
+            key="step-2"
+            onSubmit={handleSubmitRegistration}
+            noValidate
+            className="animate-step-forward space-y-6"
+          >
+            {/* Mini Summary Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-card">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+                <div>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Team Name
+                  </span>
+                  <span className="font-bold text-navy">{teamName}</span>
+                </div>
+                <div>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Total Members
+                  </span>
+                  <span className="font-bold text-navy">
+                    {totalMembers} {totalMembers === 1 ? 'Member' : 'Members'}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Amount Payable
+                  </span>
+                  <span className="inline-flex items-center rounded-md bg-gold-soft px-2 py-0.5 font-extrabold text-navy">
+                    ₹{REGISTRATION_FEE}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setStepDirection('back');
+                  setStep(1);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-canvas px-3.5 py-2 text-xs font-bold text-navy transition-colors hover:bg-slate-100"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Edit Details
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              {/* UPI Payment Box */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card sm:p-6">
+                <div className="mb-4 flex items-center gap-2.5">
+                  <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-navy-soft text-navy">
+                    <Smartphone className="h-4.5 w-4.5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-navy">Scan &amp; Pay via UPI</h2>
+                    <p className="text-xs text-slate-500">
+                      GPay, PhonePe, Paytm, BHIM, or any UPI app
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-canvas p-5">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+                    {activeQrSrc ? (
+                      <img
+                        src={activeQrSrc}
+                        alt="UPI Payment QR Code"
+                        onError={() => {
+                          if (useStaticQr) setUseStaticQr(false);
+                        }}
+                        className="h-48 w-48 object-contain sm:h-52 sm:w-52"
+                      />
+                    ) : (
+                      <div className="flex h-48 w-48 items-center justify-center text-slate-400">
+                        <Loader2 className="h-7 w-7 animate-spin" />
+                      </div>
+                    )}
+                  </div>
+
+                  <p className="mt-3 text-xs font-semibold text-slate-500">UPI ID</p>
+                  <p className="mt-0.5 select-all font-mono text-sm font-bold text-navy">
+                    {UPI_ID}
+                  </p>
+                  <p className="mt-1 rounded-full bg-gold-soft px-3 py-0.5 text-xs font-extrabold text-gold-dark">
+                    Exact Amount: ₹{REGISTRATION_FEE}
+                  </p>
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleCopyUpi}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-navy transition-colors hover:bg-slate-50"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy UPI ID
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleDownloadQr}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-navy transition-colors hover:bg-slate-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Download QR
+                  </button>
+
+                  <a
+                    href={upiIntentUrl}
+                    className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl bg-navy px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-navy-hover sm:text-sm"
+                  >
+                    <ExternalLink className="h-4 w-4 text-gold" />
+                    Open UPI App (Pay ₹{REGISTRATION_FEE})
+                  </a>
+                </div>
+              </div>
+
+              {/* Payment Proof Upload & UTR */}
+              <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-card sm:p-6">
+                <div className="space-y-5">
+                  <div className="flex items-center gap-2.5">
+                    <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gold-soft text-gold-dark">
+                      <ShieldCheck className="h-4.5 w-4.5" />
+                    </div>
+                    <div>
+                      <h2 className="text-base font-bold text-navy">Upload Payment Proof</h2>
+                      <p className="text-xs text-slate-500">
+                        Verified by our organizing team before stall confirmation
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Screenshot Upload Dropzone */}
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-slate-700">
+                      Payment Screenshot <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={(e) => processSelectedFile(e.target.files?.[0])}
+                    />
+
+                    {screenshotPreview ? (
+                      <div
+                        key={screenshotPreview}
+                        className="animate-pop-bounce overflow-hidden rounded-2xl border border-slate-200 bg-canvas"
+                      >
+                        <div className="relative flex max-h-52 items-center justify-center bg-slate-100 p-2">
+                          <img
+                            src={screenshotPreview}
+                            alt="Uploaded payment screenshot preview"
+                            className="max-h-48 rounded-lg object-contain"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between gap-2 border-t border-slate-200 bg-white px-3.5 py-2.5">
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold text-slate-800">
+                              {screenshotFile?.name}
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              {((screenshotFile?.size || 0) / 1024).toFixed(0)} KB
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-canvas px-3 py-1.5 text-xs font-bold text-navy hover:bg-slate-100"
+                          >
+                            <RefreshCw className="h-3.5 w-3.5" />
+                            Change Image
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        key={errors.screenshot ? `ss-err-${shakeNonce}` : 'ss-ok'}
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          setIsDragging(true);
+                        }}
+                        onDragLeave={() => setIsDragging(false)}
+                        onDrop={handleDrop}
+                        className={`flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-8 text-center transition-colors ${
+                          isDragging
+                            ? 'border-navy bg-navy-soft'
+                            : errors.screenshot
+                              ? 'animate-shake border-red-300 bg-red-50/40'
+                              : 'border-slate-300 bg-canvas hover:border-navy/50 hover:bg-navy-soft/40'
+                        }`}
+                      >
+                        <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-navy shadow-sm ring-1 ring-slate-200">
+                          <ImagePlus className="h-6 w-6" />
+                        </div>
+                        <p className="mt-3 text-sm font-bold text-navy">
+                          Tap to upload or drag &amp; drop
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          JPG, PNG, or WebP • Max 2 MB
+                        </p>
+                      </button>
+                    )}
+                    <FieldError message={errors.screenshot} />
+                  </div>
+
+                  {/* UTR Number */}
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <label htmlFor="utr" className="text-xs font-bold text-slate-700">
+                        Transaction ID (UTR) <span className="text-red-500">*</span>
+                      </label>
+                      <span
+                        className={`tabular-nums text-xs font-bold ${
+                          transactionId.length === 12 ? 'text-emerald-600' : 'text-slate-400'
+                        }`}
+                      >
+                        {transactionId.length}/12
+                      </span>
+                    </div>
+                    <input
+                      key={errors.transactionId ? `utr-err-${shakeNonce}` : 'utr-ok'}
+                      id="utr"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={12}
+                      placeholder="Enter 12-digit numeric UTR"
+                      value={transactionId}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/\D/g, '').slice(0, 12);
+                        setTransactionId(digits);
+                        clearError('transactionId');
+                        setSubmitError('');
+                      }}
+                      className={`form-input font-mono tabular-nums tracking-wider ${
+                        errors.transactionId ? 'form-input-error animate-shake' : ''
+                      }`}
+                    />
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Found in your UPI app payment receipt as UTR / Ref No. / UPI Transaction ID.
+                    </p>
+                    <FieldError message={errors.transactionId} />
+                  </div>
+
+                  {submitError && (
+                    <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-xs font-medium text-red-700">
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>{submitError}</span>
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="btn-shimmer btn-cta-glow mt-6 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-navy px-6 py-4 text-sm font-bold text-white shadow-navy transition-all duration-200 hover:-translate-y-0.5 hover:bg-navy-hover disabled:cursor-not-allowed disabled:opacity-70 sm:text-base"
+                >
+                  <span className="relative z-10 inline-flex items-center gap-2">
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                        Submitting Registration...
+                      </>
+                    ) : (
+                      <>
+                        Submit Registration
+                        <CheckCircle2 className="h-5 w-5 text-gold" />
+                      </>
+                    )}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+
+        {/* STEP 3: CONFIRMATION SCREEN */}
+        {step === 3 && submittedRecord && (
+          <div className="mx-auto max-w-2xl animate-fade-up">
+            <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card">
+              <div className="bg-navy px-6 py-10 text-center text-white sm:px-8">
+                <div className="animate-pop-bounce mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg ring-4 ring-emerald-400/30">
+                  <Check className="h-9 w-9" strokeWidth={3} />
+                </div>
+                <span className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-gold-soft px-3.5 py-1 text-xs font-extrabold text-gold-dark">
+                  Registration Submitted • Under Verification
+                </span>
+                <h1 className="mt-3 text-2xl font-extrabold sm:text-3xl">
+                  You&apos;re Registered for Expo 2.0!
+                </h1>
+                <p className="mt-2 text-sm text-slate-300">
+                  Save your UTR number below. Our team will verify your payment screenshot shortly.
+                </p>
+              </div>
+
+              <div className="p-6 sm:p-8">
+                <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-canvas p-5 sm:grid-cols-2">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Team Name
+                    </p>
+                    <p className="mt-0.5 text-base font-extrabold text-navy">
+                      {submittedRecord.teamName}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      UTR Number
+                    </p>
+                    <p className="mt-0.5 font-mono text-base font-extrabold tabular-nums text-navy">
+                      {submittedRecord.transactionId}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Amount Paid
+                    </p>
+                    <p className="mt-0.5 text-sm font-bold text-slate-800">
+                      ₹{submittedRecord.amountPaid} ({submittedRecord.totalMembers}{' '}
+                      {submittedRecord.totalMembers === 1 ? 'Member' : 'Members'})
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Submitted At (IST)
+                    </p>
+                    <p className="mt-0.5 text-sm font-bold text-slate-800">
+                      {formatIST(submittedRecord.createdAt)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-6">
+                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                    Team Roster
+                  </h2>
+                  <ul className="mt-3 divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+                    <li className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                      <div>
+                        <p className="text-sm font-bold text-navy">
+                          {submittedRecord.teamLead?.name}{' '}
+                          <span className="ml-1 rounded bg-gold-soft px-1.5 py-0.5 text-[10px] font-extrabold text-gold-dark">
+                            Team Lead
+                          </span>
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {submittedRecord.teamLead?.collegeName}
+                        </p>
+                      </div>
+                      <span className="font-mono text-xs font-semibold text-slate-600">
+                        {submittedRecord.teamLead?.rollNo}
+                      </span>
+                    </li>
+
+                    {submittedRecord.teammates?.map((member, idx) => (
+                      <li
+                        key={`${member.email}-${idx}`}
+                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+                      >
+                        <div>
+                          <p className="text-sm font-bold text-slate-800">{member.name}</p>
+                          <p className="text-xs text-slate-500">{member.collegeName}</p>
+                        </div>
+                        <span className="text-xs font-semibold text-slate-500">{member.year}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+                  <Link
+                    to="/"
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-navy px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-navy-hover"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    Back to Event Home
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={resetForNewTeam}
+                    className="inline-flex flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-navy transition-colors hover:bg-slate-50"
+                  >
+                    Register Another Team
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      <Footer />
+      <Toast toast={toast} onClose={() => setToast(null)} />
+    </div>
+  );
+}

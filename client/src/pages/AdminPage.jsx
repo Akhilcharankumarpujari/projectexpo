@@ -1,0 +1,808 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  Clock,
+  Download,
+  ExternalLink,
+  Eye,
+  FileSpreadsheet,
+  Loader2,
+  Lock,
+  LogOut,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Users,
+  X,
+  XCircle,
+} from 'lucide-react';
+import { ExpoTitle } from '../components/BrandMark';
+import { Footer } from '../components/Footer';
+import { Toast } from '../components/Toast';
+import { buildApiUrl } from '../config/env';
+
+const STORAGE_KEY = 'mpe2_admin_key';
+const STATUS_TABS = ['All', 'Pending', 'Verified', 'Rejected'];
+
+const STATUS_BADGE = {
+  Pending: 'bg-gold-soft text-gold-dark border-gold-border',
+  Verified: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  Rejected: 'bg-red-50 text-red-700 border-red-200',
+};
+
+const formatIST = (dateStr) =>
+  dateStr
+    ? new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }).format(new Date(dateStr))
+    : '—';
+
+export function AdminPage() {
+  const [adminKey, setAdminKey] = useState(() => sessionStorage.getItem(STORAGE_KEY) || '');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authLoading, setAuthLoading] = useState(Boolean(sessionStorage.getItem(STORAGE_KEY)));
+  const [authError, setAuthError] = useState('');
+
+  const [registrations, setRegistrations] = useState([]);
+  const [stats, setStats] = useState({
+    totalTeams: 0,
+    totalParticipants: 0,
+    pendingCount: 0,
+    verifiedCount: 0,
+    rejectedCount: 0,
+    totalAmountVerified: 0,
+  });
+  const [loadingList, setLoadingList] = useState(false);
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [updatingId, setUpdatingId] = useState('');
+  const [exporting, setExporting] = useState(false);
+
+  const [teamModal, setTeamModal] = useState(null);
+  const [screenshotModal, setScreenshotModal] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  // Debounce search input
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 280);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // Close modals on Escape
+  useEffect(() => {
+    if (!teamModal && !screenshotModal) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setTeamModal(null);
+        setScreenshotModal(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [teamModal, screenshotModal]);
+
+  const verifyAdminKey = useCallback(async (keyToCheck, silent = false) => {
+    setAuthLoading(true);
+    setAuthError('');
+    try {
+      const res = await fetch(buildApiUrl('/api/admin/verify'), {
+        headers: { 'x-admin-key': keyToCheck },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || 'Invalid admin password.');
+      }
+      sessionStorage.setItem(STORAGE_KEY, keyToCheck);
+      setAdminKey(keyToCheck);
+      setIsAuthenticated(true);
+      if (data.stats) setStats(data.stats);
+    } catch (err) {
+      sessionStorage.removeItem(STORAGE_KEY);
+      setIsAuthenticated(false);
+      setAdminKey('');
+      if (!silent) {
+        setAuthError(err.message || 'Authentication failed.');
+      }
+    } finally {
+      setAuthLoading(false);
+    }
+  }, []);
+
+  // Re-verify stored key on mount
+  useEffect(() => {
+    const stored = sessionStorage.getItem(STORAGE_KEY);
+    if (stored) {
+      verifyAdminKey(stored, true);
+    }
+  }, [verifyAdminKey]);
+
+  const fetchRegistrations = useCallback(async () => {
+    if (!isAuthenticated || !adminKey) return;
+    setLoadingList(true);
+    try {
+      const params = new URLSearchParams();
+      if (statusFilter !== 'All') params.set('status', statusFilter);
+      if (debouncedSearch) params.set('search', debouncedSearch);
+
+      const res = await fetch(
+        buildApiUrl(`/api/admin/registrations?${params.toString()}`),
+        { headers: { 'x-admin-key': adminKey } }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        sessionStorage.removeItem(STORAGE_KEY);
+        setIsAuthenticated(false);
+        setAdminKey('');
+        setAuthError('Session expired. Please sign in again.');
+        return;
+      }
+      if (!res.ok) {
+        throw new Error(data.message || 'Failed to load registrations.');
+      }
+      setRegistrations(data.registrations || []);
+      if (data.stats) setStats(data.stats);
+    } catch (err) {
+      setToast({ type: 'error', message: err.message || 'Could not load registrations.' });
+    } finally {
+      setLoadingList(false);
+    }
+  }, [adminKey, isAuthenticated, statusFilter, debouncedSearch]);
+
+  useEffect(() => {
+    fetchRegistrations();
+  }, [fetchRegistrations]);
+
+  const handleLoginSubmit = (e) => {
+    e.preventDefault();
+    if (!passwordInput.trim()) {
+      setAuthError('Please enter the admin password.');
+      return;
+    }
+    verifyAdminKey(passwordInput.trim());
+  };
+
+  const handleLogout = () => {
+    sessionStorage.removeItem(STORAGE_KEY);
+    setAdminKey('');
+    setPasswordInput('');
+    setIsAuthenticated(false);
+    setRegistrations([]);
+  };
+
+  const handleStatusUpdate = async (id, nextStatus) => {
+    setUpdatingId(id);
+    try {
+      const res = await fetch(buildApiUrl(`/api/admin/registrations/${id}/status`), {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-key': adminKey,
+        },
+        body: JSON.stringify({ paymentStatus: nextStatus }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || 'Failed to update status.');
+      }
+      setRegistrations((prev) => {
+        const updated = prev.map((r) => (r._id === id ? data.registration : r));
+        if (statusFilter !== 'All') {
+          return updated.filter((r) => r.paymentStatus === statusFilter);
+        }
+        return updated;
+      });
+      if (data.stats) setStats(data.stats);
+      setToast({ type: 'success', message: `Marked team as ${nextStatus}.` });
+    } catch (err) {
+      setToast({ type: 'error', message: err.message || 'Status update failed.' });
+    } finally {
+      setUpdatingId('');
+    }
+  };
+
+  const handleExportExcel = async () => {
+    setExporting(true);
+    try {
+      const params = new URLSearchParams();
+      if (statusFilter !== 'All') params.set('status', statusFilter);
+      if (debouncedSearch) params.set('search', debouncedSearch);
+
+      const res = await fetch(buildApiUrl(`/api/admin/export?${params.toString()}`), {
+        headers: { 'x-admin-key': adminKey },
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.message || 'Excel export failed.');
+      }
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      a.download = `mega-project-expo-2-registrations-${dateStamp}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setToast({ type: 'success', message: 'Excel file downloaded.' });
+    } catch (err) {
+      setToast({ type: 'error', message: err.message || 'Export failed.' });
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  if (authLoading && !isAuthenticated) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-canvas">
+        <Loader2 className="h-8 w-8 animate-spin text-navy" />
+        <p className="mt-3 text-sm font-semibold text-slate-600">Verifying admin session...</p>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="flex min-h-screen flex-col bg-canvas">
+        <header className="border-b border-slate-200 bg-white">
+          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-navy hover:bg-slate-50"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Event Home
+            </Link>
+            <ExpoTitle size="compact" className="text-sm" />
+          </div>
+        </header>
+
+        <main className="flex flex-1 items-center justify-center px-4 py-12">
+          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 shadow-card sm:p-8">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-navy text-gold shadow-sm">
+              <Lock className="h-6 w-6" />
+            </div>
+            <h1 className="mt-5 text-center text-2xl font-extrabold text-navy">
+              Admin Dashboard
+            </h1>
+            <p className="mt-1.5 text-center text-sm text-slate-500">
+              Enter the organizer password to manage registrations and verify UPI payments.
+            </p>
+
+            <form onSubmit={handleLoginSubmit} className="mt-6 space-y-4">
+              <div>
+                <label htmlFor="admin-password" className="mb-1.5 block text-xs font-bold text-slate-700">
+                  Admin Password
+                </label>
+                <input
+                  id="admin-password"
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="Enter ADMIN_SECRET"
+                  value={passwordInput}
+                  onChange={(e) => {
+                    setPasswordInput(e.target.value);
+                    setAuthError('');
+                  }}
+                  className="form-input"
+                />
+              </div>
+
+              {authError && (
+                <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{authError}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={authLoading}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-navy px-4 py-3 text-sm font-bold text-white shadow-navy transition-colors hover:bg-navy-hover disabled:opacity-70"
+              >
+                {authLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Verifying...
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="h-4 w-4 text-gold" />
+                    Sign In
+                  </>
+                )}
+              </button>
+            </form>
+          </div>
+        </main>
+
+        <Footer />
+      </div>
+    );
+  }
+
+  const statCards = [
+    {
+      label: 'Total Teams',
+      value: stats.totalTeams,
+      icon: Users,
+      tone: 'bg-navy-soft text-navy',
+    },
+    {
+      label: 'Total Participants',
+      value: stats.totalParticipants,
+      icon: ShieldCheck,
+      tone: 'bg-sky-50 text-sky-700',
+    },
+    {
+      label: 'Pending Verification',
+      value: stats.pendingCount,
+      icon: Clock,
+      tone: 'bg-gold-soft text-gold-dark',
+    },
+    {
+      label: 'Verified Teams',
+      value: stats.verifiedCount,
+      icon: CheckCircle2,
+      tone: 'bg-emerald-50 text-emerald-700',
+    },
+  ];
+
+  return (
+    <div className="flex min-h-screen flex-col bg-canvas">
+      {/* Header */}
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-navy hover:bg-slate-50"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span className="hidden sm:inline">Event Home</span>
+            </Link>
+            <div>
+              <h1 className="text-sm font-extrabold text-navy sm:text-base">
+                Admin Dashboard
+              </h1>
+              <p className="hidden text-[11px] font-medium text-slate-500 sm:block">
+                Mega Project Expo 2.0 • Verified Collected: ₹
+                {(stats.totalAmountVerified || 0).toLocaleString('en-IN')}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={fetchRegistrations}
+              disabled={loadingList}
+              title="Refresh registrations"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-navy hover:bg-slate-50"
+            >
+              <RefreshCw className={`h-4 w-4 ${loadingList ? 'animate-spin' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-red-600"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Logout
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-7 sm:px-6">
+        {/* Top Stats Row */}
+        <div className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-4">
+          {statCards.map((card) => {
+            const Icon = card.icon;
+            return (
+              <div
+                key={card.label}
+                className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-card sm:p-5"
+              >
+                <div className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${card.tone}`}>
+                  <Icon className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="tabular-nums text-2xl font-extrabold text-navy sm:text-3xl">
+                    {card.value}
+                  </p>
+                  <p className="truncate text-xs font-semibold text-slate-500">{card.label}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Controls Bar */}
+        <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-card lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative flex-1 sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search team name, roll no, or UTR..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="form-input pl-10"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
+              {STATUS_TABS.map((tab) => {
+                const active = statusFilter === tab;
+                return (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setStatusFilter(tab)}
+                    className={`rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
+                      active
+                        ? 'bg-navy text-white shadow-sm'
+                        : 'bg-canvas text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 hover:text-navy'
+                    }`}
+                  >
+                    {tab}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            disabled={exporting}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-70"
+          >
+            {exporting ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <FileSpreadsheet className="h-4 w-4" />
+            )}
+            Download Excel (.xlsx)
+          </button>
+        </div>
+
+        {/* Registrations Table */}
+        <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+          {loadingList && registrations.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 text-slate-500">
+              <Loader2 className="h-7 w-7 animate-spin text-navy" />
+              <p className="mt-3 text-sm font-medium">Loading registrations...</p>
+            </div>
+          ) : registrations.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-4 py-16 text-center">
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                <Users className="h-6 w-6" />
+              </div>
+              <p className="mt-3 text-base font-bold text-navy">No registrations found</p>
+              <p className="mt-1 text-sm text-slate-500">
+                {debouncedSearch || statusFilter !== 'All'
+                  ? 'Try adjusting your search query or status filter.'
+                  : 'New team registrations will appear here automatically.'}
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
+                <thead className="bg-slate-50 text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3.5">Team Name</th>
+                    <th className="px-4 py-3.5">Lead Name &amp; Contact</th>
+                    <th className="px-4 py-3.5">Members</th>
+                    <th className="px-4 py-3.5">UTR Number</th>
+                    <th className="px-4 py-3.5">Proof</th>
+                    <th className="px-4 py-3.5">Status</th>
+                    <th className="px-4 py-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {registrations.map((reg) => {
+                    const isUpdating = updatingId === reg._id;
+                    return (
+                      <tr key={reg._id} className="transition-colors hover:bg-slate-50/70">
+                        <td className="px-4 py-4 align-top">
+                          <p className="font-bold text-navy">{reg.teamName}</p>
+                          <p className="mt-0.5 text-[11px] text-slate-500">
+                            {formatIST(reg.createdAt)}
+                          </p>
+                        </td>
+
+                        <td className="px-4 py-4 align-top">
+                          <p className="font-semibold text-slate-900">{reg.teamLead?.name}</p>
+                          <p className="font-mono text-xs font-semibold text-navy/80">
+                            {reg.teamLead?.rollNo}
+                          </p>
+                          <p className="mt-0.5 text-xs text-slate-500">{reg.teamLead?.phone}</p>
+                          <p className="text-xs text-slate-500">{reg.teamLead?.email}</p>
+                        </td>
+
+                        <td className="px-4 py-4 align-top">
+                          <span className="inline-flex items-center rounded-lg bg-navy-soft px-2.5 py-1 text-xs font-bold text-navy">
+                            {reg.totalMembers} {reg.totalMembers === 1 ? 'Member' : 'Members'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setTeamModal(reg)}
+                            className="mt-1.5 flex items-center gap-1 text-xs font-bold text-navy underline-offset-2 hover:underline"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            View Team
+                          </button>
+                        </td>
+
+                        <td className="px-4 py-4 align-top">
+                          <p className="font-mono text-xs font-bold tabular-nums text-slate-800">
+                            {reg.transactionId}
+                          </p>
+                          <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
+                            ₹{reg.amountPaid}
+                          </p>
+                        </td>
+
+                        <td className="px-4 py-4 align-top">
+                          <button
+                            type="button"
+                            onClick={() => setScreenshotModal(reg)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-navy shadow-sm hover:border-navy/30 hover:bg-navy-soft/50"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            View Screenshot
+                          </button>
+                        </td>
+
+                        <td className="px-4 py-4 align-top">
+                          <span
+                            className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold ${
+                              STATUS_BADGE[reg.paymentStatus] || STATUS_BADGE.Pending
+                            }`}
+                          >
+                            {reg.paymentStatus}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-4 align-top">
+                          <div className="flex items-center justify-end gap-1.5">
+                            {reg.paymentStatus !== 'Verified' && (
+                              <button
+                                type="button"
+                                disabled={isUpdating}
+                                onClick={() => handleStatusUpdate(reg._id, 'Verified')}
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
+                              >
+                                {isUpdating ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Check className="h-3.5 w-3.5" />
+                                )}
+                                Verify
+                              </button>
+                            )}
+                            {reg.paymentStatus !== 'Rejected' && (
+                              <button
+                                type="button"
+                                disabled={isUpdating}
+                                onClick={() => handleStatusUpdate(reg._id, 'Rejected')}
+                                className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-bold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-60"
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                                Reject
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* View Team Modal */}
+      {teamModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Team details for ${teamModal.teamName}`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy/70 p-4 backdrop-blur-sm"
+          onClick={() => setTeamModal(null)}
+        >
+          <div
+            className="max-h-[88vh] w-full max-w-2xl animate-scale-in overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4">
+              <div>
+                <h2 className="text-lg font-extrabold text-navy">{teamModal.teamName}</h2>
+                <p className="text-xs text-slate-500">
+                  {teamModal.totalMembers} {teamModal.totalMembers === 1 ? 'Member' : 'Members'} •
+                  UTR: <span className="font-mono font-bold">{teamModal.transactionId}</span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTeamModal(null)}
+                aria-label="Close modal"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4 p-5">
+              {/* Team Lead */}
+              <div className="rounded-xl border border-gold-border/80 bg-gold-soft/40 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-extrabold text-navy">
+                    {teamModal.teamLead?.name}
+                  </span>
+                  <span className="rounded-full bg-gold-soft px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-gold-dark">
+                    Team Lead • {teamModal.teamLead?.rollNo}
+                  </span>
+                </div>
+                <dl className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+                  <div>
+                    <dt className="text-slate-500">Phone</dt>
+                    <dd className="font-semibold text-slate-800">{teamModal.teamLead?.phone}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Email</dt>
+                    <dd className="font-semibold text-slate-800">{teamModal.teamLead?.email}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Year</dt>
+                    <dd className="font-semibold text-slate-800">{teamModal.teamLead?.year}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">College</dt>
+                    <dd className="font-semibold text-slate-800">
+                      {teamModal.teamLead?.collegeName}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+
+              {/* Teammates */}
+              {teamModal.teammates?.length > 0 ? (
+                teamModal.teammates.map((member, idx) => (
+                  <div
+                    key={`${member.email}-${idx}`}
+                    className="rounded-xl border border-slate-200 bg-canvas p-4"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-bold text-navy">{member.name}</span>
+                      <span className="rounded-full bg-navy-soft px-2.5 py-0.5 text-[10px] font-bold uppercase text-navy">
+                        Member {idx + 2}
+                      </span>
+                    </div>
+                    <dl className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+                      <div>
+                        <dt className="text-slate-500">Phone</dt>
+                        <dd className="font-semibold text-slate-800">{member.phone}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Email</dt>
+                        <dd className="font-semibold text-slate-800">{member.email}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Year</dt>
+                        <dd className="font-semibold text-slate-800">{member.year}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">College</dt>
+                        <dd className="font-semibold text-slate-800">{member.collegeName}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                ))
+              ) : (
+                <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">
+                  Solo participant — no additional teammates.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* View Screenshot Modal */}
+      {screenshotModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Payment screenshot for ${screenshotModal.teamName}`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy/80 p-4 backdrop-blur-sm"
+          onClick={() => setScreenshotModal(null)}
+        >
+          <div
+            className="w-full max-w-2xl animate-scale-in overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+              <div>
+                <h2 className="text-base font-extrabold text-navy">
+                  {screenshotModal.teamName}
+                </h2>
+                <p className="font-mono text-xs text-slate-500">
+                  UTR: {screenshotModal.transactionId} • ₹{screenshotModal.amountPaid}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setScreenshotModal(null)}
+                aria-label="Close modal"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex max-h-[65vh] items-center justify-center bg-slate-100 p-4">
+              <img
+                src={screenshotModal.screenshotUrl}
+                alt={`Payment screenshot for ${screenshotModal.teamName}`}
+                className="max-h-[60vh] rounded-lg object-contain shadow-sm"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white px-5 py-3.5">
+              <a
+                href={screenshotModal.screenshotUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-navy hover:underline"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Open Full Image
+              </a>
+              <div className="flex items-center gap-2">
+                <a
+                  href={screenshotModal.screenshotUrl}
+                  download={`utr-${screenshotModal.transactionId}.png`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-navy hover:bg-slate-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Save
+                </a>
+                {screenshotModal.paymentStatus !== 'Verified' && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleStatusUpdate(screenshotModal._id, 'Verified');
+                      setScreenshotModal(null);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    Verify Payment
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Footer />
+      <Toast toast={toast} onClose={() => setToast(null)} />
+    </div>
+  );
+}

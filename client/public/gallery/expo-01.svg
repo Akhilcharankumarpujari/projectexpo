@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" fill="none">
+  <defs>
+    <linearGradient id="bg1" x1="0" y1="0" x2="800" y2="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B2253"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="0.75" cy="0.25" r="0.6">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="520" fill="url(#bg1)"/>
+  <rect width="800" height="520" fill="url(#glow1)"/>
+  <g opacity="0.12" stroke="#FFFFFF" stroke-width="1">
+    <path d="M0 130H800M0 260H800M0 390H800M160 0V520M320 0V520M480 0V520M640 0V520"/>
+  </g>
+  <!-- Stage & podium motif -->
+  <rect x="180" y="340" width="440" height="16" rx="8" fill="#F59E0B" opacity="0.9"/>
+  <rect x="220" y="356" width="360" height="84" fill="#071638" opacity="0.65"/>
+  <circle cx="400" cy="220" r="76" fill="#FFFFFF" fill-opacity="0.08" stroke="#F59E0B" stroke-width="2.5"/>
+  <path d="M400 174L412 204L444 206L419 226L427 258L400 240L373 258L381 226L356 206L388 204L400 174Z" fill="#FEF3C7" stroke="#F59E0B" stroke-width="2"/>
+  <rect x="52" y="44" width="166" height="32" rx="16" fill="#FEF3C7" fill-opacity="0.18" stroke="#F59E0B" stroke-opacity="0.6"/>
+  <text x="135" y="65" text-anchor="middle" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#FEF3C7">EXPO 1.0 • PHOTO 01</text>
+  <text x="52" y="468" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="22" font-weight="800" fill="#FFFFFF">Inauguration &amp; Keynote</text>
+  <text x="52" y="494" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="14" fill="#CBD5E1">Replace with real photo in /client/public/gallery/expo-01.svg</text>
+</svg>
