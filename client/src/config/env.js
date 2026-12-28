@@ -7,8 +7,8 @@ export const UPI_PAYEE_NAME = import.meta.env.VITE_UPI_PAYEE_NAME || 'MegaProjec
 export const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL || 'scopeiot@raghuenggcollege.in';
 export const CONTACT_PHONE = import.meta.env.VITE_CONTACT_PHONE || '+91 98765 43210';
 
-export const EVENT_DATE_ISO = '2027-02-13T09:00:00+05:30';
-export const EVENT_DATE_DISPLAY = '13th February 2027';
+export const EVENT_DATE_ISO = '2027-02-23T09:00:00+05:30';
+export const EVENT_DATE_DISPLAY = '23rd February 2027';
 
 export const buildApiUrl = (path) => {
   const cleanPath = path.startsWith('/') ? path : `/${path}`;

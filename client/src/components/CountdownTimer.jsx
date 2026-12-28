@@ -64,7 +64,7 @@ export function CountdownTimer() {
         ))}
       </div>
       <p className="mt-2.5 text-center text-[11px] font-medium text-slate-500">
-        Countdown locked to 13th February 2027, 9:00 AM IST
+        Countdown locked to 23rd February 2027, 9:00 AM IST
       </p>
     </div>
   );

@@ -1,6 +1,6 @@
 # MEGA PROJECT EXPO 2.0 — Raghu Engineering College
 
-Full-stack monorepo web application for **Raghu Engineering College's Mega Project Expo 2.0** (`13th February 2027`).
+Full-stack monorepo web application for **Raghu Engineering College's Mega Project Expo 2.0** (`23rd February 2027`).
 
 - **`/client`** — React (Vite) + Tailwind CSS + React Router DOM + Lucide React (deploy to **Vercel**)
 - **`/server`** — Node.js + Express + Mongoose (MongoDB Atlas) + Multer (`memoryStorage`) + Cloudinary + ExcelJS (deploy to **Render**)
