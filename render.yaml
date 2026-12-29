@@ -15,9 +15,15 @@ services:
         value: production
       - key: REGISTRATION_FEE
         value: "450"
+      - key: EMAIL_FROM_NAME
+        value: Mega Project Expo 2.0
       - key: MONGODB_URI
         sync: false
       - key: ADMIN_SECRET
         sync: false
       - key: CLIENT_URL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM
         sync: false

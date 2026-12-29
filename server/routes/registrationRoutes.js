@@ -7,6 +7,7 @@ import {
   validateRegistrationPayload,
   validateTeamName,
 } from '../utils/validation.js';
+import { sendRegistrationEmails } from '../utils/email.js';
 
 const router = express.Router();
 
@@ -168,6 +169,11 @@ router.post('/register', registerLimiter, (req, res, next) => {
         screenshotContentType: req.file.mimetype === 'image/jpg' ? 'image/jpeg' : req.file.mimetype,
         screenshotData: req.file.buffer,
         paymentStatus: 'Pending',
+      });
+
+      // Fire-and-forget confirmation emails to all team members (never fails registration)
+      sendRegistrationEmails(registration).catch((emailErr) => {
+        console.error('Unexpected email dispatch error:', emailErr.message);
       });
 
       return res.status(201).json({
