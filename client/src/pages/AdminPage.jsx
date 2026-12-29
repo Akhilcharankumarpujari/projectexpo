@@ -68,6 +68,9 @@ export function AdminPage() {
 
   const [teamModal, setTeamModal] = useState(null);
   const [screenshotModal, setScreenshotModal] = useState(null);
+  const [screenshotBlobUrl, setScreenshotBlobUrl] = useState('');
+  const [screenshotLoading, setScreenshotLoading] = useState(false);
+  const [screenshotError, setScreenshotError] = useState('');
   const [toast, setToast] = useState(null);
 
   // Debounce search input
@@ -88,6 +91,61 @@ export function AdminPage() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [teamModal, screenshotModal]);
+
+  // Fetch protected payment screenshot with x-admin-key header
+  useEffect(() => {
+    if (!screenshotModal) {
+      setScreenshotBlobUrl('');
+      setScreenshotError('');
+      setScreenshotLoading(false);
+      return undefined;
+    }
+
+    if (screenshotModal.screenshotUrl && /^https?:\/\//i.test(screenshotModal.screenshotUrl)) {
+      setScreenshotBlobUrl(screenshotModal.screenshotUrl);
+      setScreenshotError('');
+      setScreenshotLoading(false);
+      return undefined;
+    }
+
+    let cancelled = false;
+    let objectUrl = '';
+    const controller = new AbortController();
+
+    setScreenshotLoading(true);
+    setScreenshotError('');
+    setScreenshotBlobUrl('');
+
+    fetch(buildApiUrl(`/api/admin/registrations/${screenshotModal._id}/screenshot`), {
+      headers: { 'x-admin-key': adminKey },
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.message || 'Unable to load payment screenshot.');
+        }
+        return res.blob();
+      })
+      .then((blob) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setScreenshotBlobUrl(objectUrl);
+      })
+      .catch((err) => {
+        if (cancelled || err.name === 'AbortError') return;
+        setScreenshotError(err.message || 'Failed to load payment screenshot.');
+      })
+      .finally(() => {
+        if (!cancelled) setScreenshotLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [screenshotModal, adminKey]);
 
   const verifyAdminKey = useCallback(async (keyToCheck, silent = false) => {
     setAuthLoading(true);
@@ -755,33 +813,57 @@ export function AdminPage() {
               </button>
             </div>
 
-            <div className="flex max-h-[65vh] items-center justify-center bg-slate-100 p-4">
-              <img
-                src={screenshotModal.screenshotUrl}
-                alt={`Payment screenshot for ${screenshotModal.teamName}`}
-                className="max-h-[60vh] rounded-lg object-contain shadow-sm"
-              />
+            <div className="flex max-h-[65vh] min-h-[220px] items-center justify-center bg-slate-100 p-4">
+              {screenshotLoading ? (
+                <div className="flex flex-col items-center gap-2 text-slate-500">
+                  <Loader2 className="h-7 w-7 animate-spin text-navy" />
+                  <p className="text-xs font-semibold">Loading screenshot...</p>
+                </div>
+              ) : screenshotError ? (
+                <div className="flex flex-col items-center gap-2 text-center text-red-600">
+                  <AlertCircle className="h-6 w-6" />
+                  <p className="text-xs font-semibold">{screenshotError}</p>
+                </div>
+              ) : screenshotBlobUrl ? (
+                <img
+                  src={screenshotBlobUrl}
+                  alt={`Payment screenshot for ${screenshotModal.teamName}`}
+                  className="max-h-[60vh] rounded-lg object-contain shadow-sm"
+                />
+              ) : null}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white px-5 py-3.5">
-              <a
-                href={screenshotModal.screenshotUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-navy hover:underline"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-                Open Full Image
-              </a>
-              <div className="flex items-center gap-2">
+              {screenshotBlobUrl ? (
                 <a
-                  href={screenshotModal.screenshotUrl}
-                  download={`utr-${screenshotModal.transactionId}.png`}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-navy hover:bg-slate-50"
+                  href={screenshotBlobUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-navy hover:underline"
                 >
-                  <Download className="h-3.5 w-3.5" />
-                  Save
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Open Full Image
                 </a>
+              ) : (
+                <span />
+              )}
+              <div className="flex items-center gap-2">
+                {screenshotBlobUrl && (
+                  <a
+                    href={screenshotBlobUrl}
+                    download={`utr-${screenshotModal.transactionId}.${
+                      screenshotModal.screenshotContentType === 'image/png'
+                        ? 'png'
+                        : screenshotModal.screenshotContentType === 'image/webp'
+                          ? 'webp'
+                          : 'jpg'
+                    }`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-navy hover:bg-slate-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Save
+                  </a>
+                )}
                 {screenshotModal.paymentStatus !== 'Verified' && (
                   <button
                     type="button"

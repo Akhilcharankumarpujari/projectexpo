@@ -40,7 +40,9 @@ const registrationSchema = new mongoose.Schema(
     teammates: [teammateSchema],
     amountPaid: { type: Number, required: true },
     transactionId: { type: String, required: true, unique: true, trim: true },
-    screenshotUrl: { type: String, required: true },
+    screenshotUrl: { type: String, default: '' },
+    screenshotContentType: { type: String, default: '' },
+    screenshotData: { type: Buffer, select: false },
     paymentStatus: {
       type: String,
       enum: ['Pending', 'Verified', 'Rejected'],

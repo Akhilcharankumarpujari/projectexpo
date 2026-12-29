@@ -2,7 +2,6 @@ import express from 'express';
 import rateLimit from 'express-rate-limit';
 import Registration from '../models/Registration.js';
 import { uploadScreenshot } from '../middleware/upload.js';
-import { deleteFromCloudinary, uploadBufferToCloudinary } from '../config/cloudinary.js';
 import {
   DUPLICATE_TEAM_NAME_MESSAGE,
   validateRegistrationPayload,
@@ -101,8 +100,6 @@ router.post('/register', registerLimiter, (req, res, next) => {
       });
     }
 
-    let uploadedPublicId = null;
-
     try {
       if (!req.file) {
         return res.status(400).json({
@@ -130,7 +127,7 @@ router.post('/register', registerLimiter, (req, res, next) => {
         });
       }
 
-      // Check duplicate team name (case-insensitive, collapsed spaces) BEFORE uploading to Cloudinary
+      // Check duplicate team name (case-insensitive, collapsed spaces)
       const existingTeamName = await Registration.exists({
         teamNameNormalized: data.teamNameNormalized,
       });
@@ -143,7 +140,7 @@ router.post('/register', registerLimiter, (req, res, next) => {
         });
       }
 
-      // Check duplicate UTR before uploading to Cloudinary
+      // Check duplicate UTR
       const existingUtr = await Registration.findOne({ transactionId: data.transactionId })
         .select('_id')
         .lean();
@@ -160,11 +157,6 @@ router.post('/register', registerLimiter, (req, res, next) => {
       const configuredFee = Number(process.env.REGISTRATION_FEE);
       const amountPaid = Number.isFinite(configuredFee) && configuredFee > 0 ? configuredFee : 450;
 
-      const uploadResult = await uploadBufferToCloudinary(req.file.buffer, {
-        public_id: `utr_${data.transactionId}_${Date.now()}`,
-      });
-      uploadedPublicId = uploadResult.public_id || null;
-
       const registration = await Registration.create({
         teamName: data.teamName,
         teamNameNormalized: data.teamNameNormalized,
@@ -173,7 +165,8 @@ router.post('/register', registerLimiter, (req, res, next) => {
         teammates: data.teammates,
         amountPaid,
         transactionId: data.transactionId,
-        screenshotUrl: uploadResult.secure_url,
+        screenshotContentType: req.file.mimetype === 'image/jpg' ? 'image/jpeg' : req.file.mimetype,
+        screenshotData: req.file.buffer,
         paymentStatus: 'Pending',
       });
 
@@ -194,10 +187,6 @@ router.post('/register', registerLimiter, (req, res, next) => {
       });
     } catch (err) {
       if (err?.code === 11000) {
-        if (uploadedPublicId) {
-          await deleteFromCloudinary(uploadedPublicId);
-        }
-
         if (isDuplicateField(err, 'teamNameNormalized')) {
           return res.status(409).json({
             success: false,

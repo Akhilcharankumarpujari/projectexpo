@@ -53,7 +53,7 @@ export const buildRegistrationsWorkbook = async (registrations) => {
     { header: 'Member 4 Email', key: 'm4Email', width: 26 },
     { header: 'Member 4 Year', key: 'm4Year', width: 12 },
     { header: 'Member 4 College', key: 'm4College', width: 26 },
-    { header: 'Screenshot URL', key: 'screenshotUrl', width: 32 },
+    { header: 'Payment Screenshot', key: 'screenshotUrl', width: 26 },
   ];
 
   sheet.columns = columns;
@@ -110,9 +110,12 @@ export const buildRegistrationsWorkbook = async (registrations) => {
       m4Email: m4.email || '',
       m4Year: m4.year || '',
       m4College: m4.collegeName || '',
-      screenshotUrl: reg.screenshotUrl
-        ? { text: 'View Screenshot', hyperlink: reg.screenshotUrl }
-        : '',
+      screenshotUrl:
+        reg.screenshotUrl && /^https?:\/\//i.test(reg.screenshotUrl)
+          ? { text: 'View Screenshot', hyperlink: reg.screenshotUrl }
+          : reg.screenshotContentType
+            ? 'Uploaded (View in Admin)'
+            : '',
     });
 
     row.height = 22;

@@ -106,6 +106,42 @@ router.get('/registrations', adminAuth, async (req, res, next) => {
   }
 });
 
+router.get('/registrations/:id/screenshot', adminAuth, async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid registration ID.' });
+    }
+
+    const reg = await Registration.findById(id)
+      .select('+screenshotData screenshotContentType screenshotUrl')
+      .lean();
+
+    if (!reg) {
+      return res.status(404).json({ success: false, message: 'Registration not found.' });
+    }
+
+    if (reg.screenshotData) {
+      const rawBuffer = Buffer.isBuffer(reg.screenshotData)
+        ? reg.screenshotData
+        : Buffer.from(reg.screenshotData.buffer || reg.screenshotData);
+      const contentType = reg.screenshotContentType || 'image/jpeg';
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'private, max-age=3600');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      return res.send(rawBuffer);
+    }
+
+    if (reg.screenshotUrl && /^https?:\/\//i.test(reg.screenshotUrl)) {
+      return res.redirect(reg.screenshotUrl);
+    }
+
+    return res.status(404).json({ success: false, message: 'Payment screenshot not found.' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.patch('/registrations/:id/status', adminAuth, async (req, res, next) => {
   try {
     const { id } = req.params;
