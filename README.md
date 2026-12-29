@@ -15,8 +15,7 @@ raghu_expo/
 │   ├── public/
 │   │   ├── gallery/          # 6 placeholder Expo 1.0 gallery slides
 │   │   ├── logos/            # silver-jubilee.png, rec-crest.png, scope-iot.png
-│   │   ├── expo-poster.jpg   # Official event poster
-│   │   └── upi-qr.png        # Optional static UPI QR (falls back to auto-generated QR from VITE_UPI_ID)
+│   │   └── expo-poster.jpg   # Official event poster
 │   ├── src/
 │   │   ├── components/       # BrandMark, CountdownTimer, GalleryMarquee, Footer, Toast
 │   │   ├── config/env.js     # Centralized Vite env vars & helpers
@@ -74,7 +73,7 @@ Runs at `http://localhost:5173`. Vite proxies `/api` requests to `http://localho
    - `scope-iot.svg` (RAGHU SCOPE IoT)
    *(If you use `.png` files, update the `LOGOS` array in `/client/src/pages/LandingPage.jsx`.)*
 2. **Project Expo 1.0 Photos:** Add your 6 real photos inside `/client/public/gallery/` and update paths/captions in `/client/src/data/expoPhotos.js`.
-3. **UPI QR Code:** Place your payment QR image at `/client/public/upi-qr.png`. If omitted, the app automatically generates a scannable QR code from `VITE_UPI_ID` and `VITE_REGISTRATION_FEE`.
+3. **UPI QR Code:** No QR image or UPI ID is stored in the repository. Set `VITE_UPI_ID` and `VITE_UPI_PAYEE_NAME` in your deployment environment variables (Vercel) to auto-generate the scannable QR code dynamically.
 4. **Registration Fee:** Update `VITE_REGISTRATION_FEE` & `VITE_ORIGINAL_FEE` in `/client/.env`, and keep `REGISTRATION_FEE` in `/server/.env` matched (the server enforces its own authoritative `REGISTRATION_FEE` value).
 
 ---

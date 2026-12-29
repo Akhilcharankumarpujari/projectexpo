@@ -187,15 +187,18 @@ export function RegisterPage() {
   const [submitErrorField, setSubmitErrorField] = useState('');
   const fileInputRef = useRef(null);
 
-  // UPI QR state (prefers /upi-qr.png, falls back to dynamic QR from VITE_UPI_ID)
+  // Dynamic UPI QR state (generated purely from VITE_UPI_ID env var — no QR image stored in repo)
   const upiIntentUrl = useMemo(() => buildUpiIntentUrl(), []);
-  const [useStaticQr, setUseStaticQr] = useState(true);
   const [generatedQrUrl, setGeneratedQrUrl] = useState('');
 
   // Step 3 confirmation state
   const [submittedRecord, setSubmittedRecord] = useState(null);
 
   useEffect(() => {
+    if (!upiIntentUrl) {
+      setGeneratedQrUrl('');
+      return undefined;
+    }
     let active = true;
     QRCode.toDataURL(upiIntentUrl, {
       width: 360,
@@ -304,7 +307,7 @@ export function RegisterPage() {
     };
   }, [teamName, checkRetryNonce]);
 
-  const activeQrSrc = useStaticQr ? '/upi-qr.png' : generatedQrUrl;
+  const activeQrSrc = generatedQrUrl;
   const activeTeammateCount = Math.max(0, totalMembers - 1);
 
   const clearError = (key) => {
@@ -468,6 +471,10 @@ export function RegisterPage() {
   };
 
   const handleCopyUpi = async () => {
+    if (!UPI_ID) {
+      setToast({ type: 'info', message: 'UPI payment details are not configured yet.' });
+      return;
+    }
     try {
       await navigator.clipboard.writeText(UPI_ID);
       setToast({ type: 'success', message: `Copied UPI ID: ${UPI_ID}` });
@@ -1159,59 +1166,72 @@ export function RegisterPage() {
                 </div>
 
                 <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-canvas p-5">
-                  <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-                    {activeQrSrc ? (
-                      <img
-                        src={activeQrSrc}
-                        alt="UPI Payment QR Code"
-                        onError={() => {
-                          if (useStaticQr) setUseStaticQr(false);
-                        }}
-                        className="h-48 w-48 object-contain sm:h-52 sm:w-52"
-                      />
-                    ) : (
-                      <div className="flex h-48 w-48 items-center justify-center text-slate-400">
-                        <Loader2 className="h-7 w-7 animate-spin" />
+                  {UPI_ID ? (
+                    <>
+                      <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+                        {activeQrSrc ? (
+                          <img
+                            src={activeQrSrc}
+                            alt="UPI Payment QR Code"
+                            className="h-48 w-48 object-contain sm:h-52 sm:w-52"
+                          />
+                        ) : (
+                          <div className="flex h-48 w-48 items-center justify-center text-slate-400">
+                            <Loader2 className="h-7 w-7 animate-spin" />
+                          </div>
+                        )}
                       </div>
-                    )}
+
+                      <p className="mt-3 text-xs font-semibold text-slate-500">UPI ID</p>
+                      <p className="mt-0.5 select-all font-mono text-sm font-bold text-navy">
+                        {UPI_ID}
+                      </p>
+                      <p className="mt-1 rounded-full bg-gold-soft px-3 py-0.5 text-xs font-extrabold text-gold-dark">
+                        Exact Amount: ₹{REGISTRATION_FEE}
+                      </p>
+                    </>
+                  ) : (
+                    <div className="flex flex-col items-center py-10 text-center">
+                      <AlertCircle className="h-8 w-8 text-amber-600" />
+                      <p className="mt-3 text-sm font-bold text-navy">
+                        UPI payment details are not configured yet
+                      </p>
+                      <p className="mt-1 max-w-xs text-xs text-slate-500">
+                        Please contact the organizers or check back shortly once payment details are enabled.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {UPI_ID && (
+                  <div className="mt-4 grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleCopyUpi}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-navy transition-colors hover:bg-slate-50"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      Copy UPI ID
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleDownloadQr}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-navy transition-colors hover:bg-slate-50"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download QR
+                    </button>
+
+                    <a
+                      href={upiIntentUrl}
+                      className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl bg-navy px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-navy-hover sm:text-sm"
+                    >
+                      <ExternalLink className="h-4 w-4 text-gold" />
+                      Open UPI App (Pay ₹{REGISTRATION_FEE})
+                    </a>
                   </div>
-
-                  <p className="mt-3 text-xs font-semibold text-slate-500">UPI ID</p>
-                  <p className="mt-0.5 select-all font-mono text-sm font-bold text-navy">
-                    {UPI_ID}
-                  </p>
-                  <p className="mt-1 rounded-full bg-gold-soft px-3 py-0.5 text-xs font-extrabold text-gold-dark">
-                    Exact Amount: ₹{REGISTRATION_FEE}
-                  </p>
-                </div>
-
-                <div className="mt-4 grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={handleCopyUpi}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-navy transition-colors hover:bg-slate-50"
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                    Copy UPI ID
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleDownloadQr}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-navy transition-colors hover:bg-slate-50"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Download QR
-                  </button>
-
-                  <a
-                    href={upiIntentUrl}
-                    className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl bg-navy px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-navy-hover sm:text-sm"
-                  >
-                    <ExternalLink className="h-4 w-4 text-gold" />
-                    Open UPI App (Pay ₹{REGISTRATION_FEE})
-                  </a>
-                </div>
+                )}
               </div>
 
               {/* Payment Proof Upload & UTR */}

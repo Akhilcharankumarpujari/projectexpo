@@ -11,11 +11,20 @@ export function Footer() {
             RAGHU ENGINEERING COLLEGE • LEARN • CREATE • INNOVATE
           </p>
           <p className="mt-1.5 text-xs text-slate-300">
-            Mega Project Expo 2.0 • Organized by Raghu SCOPE IoT •{' '}
-            <a href={`mailto:${CONTACT_EMAIL}`} className="underline-offset-2 hover:text-white hover:underline">
-              {CONTACT_EMAIL}
-            </a>{' '}
-            • {CONTACT_PHONE}
+            Mega Project Expo 2.0 • Organized by Raghu SCOPE IoT
+            {CONTACT_EMAIL && (
+              <>
+                {' '}
+                •{' '}
+                <a
+                  href={`mailto:${CONTACT_EMAIL}`}
+                  className="underline-offset-2 hover:text-white hover:underline"
+                >
+                  {CONTACT_EMAIL}
+                </a>
+              </>
+            )}
+            {CONTACT_PHONE && <> • {CONTACT_PHONE}</>}
           </p>
         </div>
 
