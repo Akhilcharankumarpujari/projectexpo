@@ -35,4 +35,14 @@ export const uploadBufferToCloudinary = (buffer, options = {}) =>
     uploadStream.end(buffer);
   });
 
+export const deleteFromCloudinary = async (publicId) => {
+  if (!publicId) return null;
+  try {
+    return await cloudinary.uploader.destroy(publicId, { resource_type: 'image' });
+  } catch (err) {
+    console.error(`Failed to delete orphan Cloudinary asset (${publicId}):`, err.message);
+    return null;
+  }
+};
+
 export default cloudinary;

@@ -83,8 +83,20 @@ app.use((err, _req, res, _next) => {
   console.error('Server Error:', err.message);
 
   if (err.code === 11000) {
+    const isTeamName =
+      (err.keyPattern && Object.prototype.hasOwnProperty.call(err.keyPattern, 'teamNameNormalized')) ||
+      (err.keyValue && Object.prototype.hasOwnProperty.call(err.keyValue, 'teamNameNormalized'));
+    if (isTeamName) {
+      return res.status(409).json({
+        success: false,
+        field: 'teamName',
+        message:
+          'This team name is already registered. Please choose another name. If you already completed payment, do not pay again—go back to Step 1, change only the team name, and resubmit with the same screenshot and UTR.',
+      });
+    }
     return res.status(409).json({
       success: false,
+      field: 'transactionId',
       message: 'This Transaction ID (UTR) is already registered.',
     });
   }

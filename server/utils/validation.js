@@ -1,9 +1,57 @@
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_REGEX = /^\d{10}$/;
 const UTR_REGEX = /^\d{12}$/;
+const TEAM_NAME_REGEX = /^[A-Za-z0-9\s\-&'.]+$/;
 const VALID_YEARS = new Set(['1st Year', '2nd Year', '3rd Year', '4th Year']);
 
+export const DUPLICATE_TEAM_NAME_MESSAGE =
+  'This team name is already registered. Please choose another name. If you already completed payment, do not pay again—go back to Step 1, change only the team name, and resubmit with the same screenshot and UTR.';
+
 const cleanStr = (val) => (typeof val === 'string' ? val.trim() : '');
+
+export const cleanTeamName = (val) =>
+  typeof val === 'string' ? val.trim().replace(/\s+/g, ' ') : '';
+
+export const normalizeTeamName = (val) => cleanTeamName(val).toLowerCase();
+
+export const validateTeamName = (rawName) => {
+  const teamName = cleanTeamName(rawName);
+  const teamNameNormalized = teamName.toLowerCase();
+
+  if (!teamName || teamName.length < 3) {
+    return {
+      isValid: false,
+      teamName,
+      teamNameNormalized,
+      message: 'Team name must be at least 3 characters.',
+    };
+  }
+
+  if (teamName.length > 50) {
+    return {
+      isValid: false,
+      teamName,
+      teamNameNormalized,
+      message: 'Team name must be 50 characters or fewer.',
+    };
+  }
+
+  if (!TEAM_NAME_REGEX.test(teamName)) {
+    return {
+      isValid: false,
+      teamName,
+      teamNameNormalized,
+      message: "Team name can only contain letters, numbers, spaces, and - & ' .",
+    };
+  }
+
+  return {
+    isValid: true,
+    teamName,
+    teamNameNormalized,
+    message: 'Team name is valid.',
+  };
+};
 
 export const validateRegistrationPayload = ({
   teamName,
@@ -14,9 +62,9 @@ export const validateRegistrationPayload = ({
 }) => {
   const errors = [];
 
-  const cleanedTeamName = cleanStr(teamName);
-  if (!cleanedTeamName || cleanedTeamName.length < 2) {
-    errors.push('Team name must be at least 2 characters.');
+  const teamNameCheck = validateTeamName(teamName);
+  if (!teamNameCheck.isValid) {
+    errors.push(teamNameCheck.message);
   }
 
   const parsedMembers = Number(totalMembers);
@@ -89,7 +137,8 @@ export const validateRegistrationPayload = ({
     isValid: errors.length === 0,
     errors,
     data: {
-      teamName: cleanedTeamName,
+      teamName: teamNameCheck.teamName,
+      teamNameNormalized: teamNameCheck.teamNameNormalized,
       totalMembers: parsedMembers,
       teamLead: lead,
       teammates: cleanedTeammates,

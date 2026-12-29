@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { cleanTeamName, normalizeTeamName } from '../utils/validation.js';
 
 const teammateSchema = new mongoose.Schema(
   {
@@ -13,7 +14,20 @@ const teammateSchema = new mongoose.Schema(
 
 const registrationSchema = new mongoose.Schema(
   {
-    teamName: { type: String, required: true, trim: true },
+    teamName: {
+      type: String,
+      required: true,
+      trim: true,
+      minlength: 3,
+      maxlength: 50,
+      set: cleanTeamName,
+    },
+    teamNameNormalized: {
+      type: String,
+      required: true,
+      unique: true,
+      select: false,
+    },
     totalMembers: { type: Number, required: true, min: 1, max: 4 },
     teamLead: {
       name: { type: String, required: true, trim: true },
@@ -35,6 +49,14 @@ const registrationSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+registrationSchema.pre('validate', function syncNormalizedTeamName(next) {
+  if (typeof this.teamName === 'string') {
+    this.teamName = cleanTeamName(this.teamName);
+    this.teamNameNormalized = normalizeTeamName(this.teamName);
+  }
+  next();
+});
 
 registrationSchema.index({ paymentStatus: 1, createdAt: -1 });
 registrationSchema.index({ 'teamLead.rollNo': 1 });

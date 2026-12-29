@@ -33,8 +33,29 @@ const YEARS = ['1st Year', '2nd Year', '3rd Year', '4th Year'];
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_REGEX = /^\d{10}$/;
 const UTR_REGEX = /^\d{12}$/;
+const TEAM_NAME_REGEX = /^[A-Za-z0-9\s\-&'.]+$/;
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
+
+const cleanTeamName = (value) => value.trim().replace(/\s+/g, ' ');
+
+const validateTeamNameFormat = (raw) => {
+  const cleaned = cleanTeamName(raw);
+  if (!cleaned) return { status: 'idle', message: '' };
+  if (cleaned.length < 3) {
+    return { status: 'invalid', message: 'Team name must be at least 3 characters.' };
+  }
+  if (cleaned.length > 50) {
+    return { status: 'invalid', message: 'Team name must be 50 characters or fewer.' };
+  }
+  if (!TEAM_NAME_REGEX.test(cleaned)) {
+    return {
+      status: 'invalid',
+      message: "Team name can only contain letters, numbers, spaces, and - & ' .",
+    };
+  }
+  return { status: 'valid', message: '' };
+};
 
 const createEmptyTeammate = () => ({
   name: '',
@@ -134,6 +155,11 @@ export function RegisterPage() {
 
   // Step 1 form state
   const [teamName, setTeamName] = useState('');
+  const [teamNameStatus, setTeamNameStatus] = useState('idle'); // idle | checking | available | taken | invalid | error
+  const [teamNameFeedback, setTeamNameFeedback] = useState('');
+  const [checkRetryNonce, setCheckRetryNonce] = useState(0);
+  const teamNameInputRef = useRef(null);
+  const skipNextCheckRef = useRef(false);
   const [totalMembers, setTotalMembers] = useState(2);
   const [teamLead, setTeamLead] = useState({
     name: '',
@@ -158,6 +184,7 @@ export function RegisterPage() {
   const [transactionId, setTransactionId] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [submitErrorField, setSubmitErrorField] = useState('');
   const fileInputRef = useRef(null);
 
   // UPI QR state (prefers /upi-qr.png, falls back to dynamic QR from VITE_UPI_ID)
@@ -206,6 +233,76 @@ export function RegisterPage() {
       }
     };
   }, [screenshotPreview]);
+
+  // Debounced live team-name availability check (450 ms, stale-request safe)
+  useEffect(() => {
+    if (skipNextCheckRef.current) {
+      skipNextCheckRef.current = false;
+      return undefined;
+    }
+
+    const cleaned = cleanTeamName(teamName);
+    const localCheck = validateTeamNameFormat(teamName);
+
+    if (localCheck.status === 'idle') {
+      setTeamNameStatus('idle');
+      setTeamNameFeedback('');
+      return undefined;
+    }
+
+    if (localCheck.status === 'invalid') {
+      setTeamNameStatus('invalid');
+      setTeamNameFeedback(localCheck.message);
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setTeamNameStatus('checking');
+    setTeamNameFeedback('Checking availability...');
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          buildApiUrl(`/api/register/check-team-name?name=${encodeURIComponent(cleaned)}`),
+          { signal: controller.signal, cache: 'no-store' }
+        );
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+          setTeamNameStatus('error');
+          setTeamNameFeedback(
+            data.message ||
+              'Could not verify availability right now. You can retry or continue—availability will be checked on submission.'
+          );
+          return;
+        }
+
+        if (data.valid === false) {
+          setTeamNameStatus('invalid');
+          setTeamNameFeedback(data.message || 'Please enter a valid team name.');
+        } else if (data.available) {
+          setTeamNameStatus('available');
+          setTeamNameFeedback(data.message || 'Team name is available');
+        } else {
+          setTeamNameStatus('taken');
+          setTeamNameFeedback(
+            data.message || 'This team name is already taken. Please choose another name.'
+          );
+        }
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        setTeamNameStatus('error');
+        setTeamNameFeedback(
+          'Could not check availability due to a network issue. You can retry or continue—availability will be confirmed on submission.'
+        );
+      }
+    }, 450);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [teamName, checkRetryNonce]);
 
   const activeQrSrc = useStaticQr ? '/upi-qr.png' : generatedQrUrl;
   const activeTeammateCount = Math.max(0, totalMembers - 1);
@@ -259,8 +356,16 @@ export function RegisterPage() {
   const validateStep1 = () => {
     const nextErrors = {};
 
-    if (!teamName.trim() || teamName.trim().length < 2) {
-      nextErrors.teamName = 'Please enter a valid team name (min 2 characters).';
+    const nameCheck = validateTeamNameFormat(teamName);
+    if (nameCheck.status === 'idle') {
+      nextErrors.teamName = 'Please enter a team name (3–50 characters).';
+    } else if (nameCheck.status === 'invalid') {
+      nextErrors.teamName = nameCheck.message;
+    } else if (teamNameStatus === 'taken') {
+      nextErrors.teamName =
+        teamNameFeedback || 'This team name is already taken. Please choose another name.';
+    } else if (teamNameStatus === 'checking') {
+      nextErrors.teamName = 'Please wait while we check team name availability.';
     }
 
     if (!teamLead.name.trim() || teamLead.name.trim().length < 2) {
@@ -307,6 +412,11 @@ export function RegisterPage() {
 
   const handleProceedToPayment = (e) => {
     e.preventDefault();
+    const cleaned = cleanTeamName(teamName);
+    if (cleaned !== teamName) {
+      skipNextCheckRef.current = true;
+      setTeamName(cleaned);
+    }
     if (!validateStep1()) {
       setShakeNonce((prev) => prev + 1);
       setToast({
@@ -317,6 +427,7 @@ export function RegisterPage() {
       return;
     }
     setSubmitError('');
+    setSubmitErrorField('');
     setStepDirection('forward');
     setStep(2);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -399,10 +510,12 @@ export function RegisterPage() {
 
     setIsSubmitting(true);
     setSubmitError('');
+    setSubmitErrorField('');
 
     try {
+      const cleanedName = cleanTeamName(teamName);
       const formData = new FormData();
-      formData.append('teamName', teamName.trim());
+      formData.append('teamName', cleanedName);
       formData.append('totalMembers', String(totalMembers));
       formData.append(
         'teamLead',
@@ -438,6 +551,28 @@ export function RegisterPage() {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
+        if (response.status === 409 && data.field === 'teamName') {
+          const conflictMessage =
+            data.message ||
+            'This team name is already registered. Please choose another name. If you already completed payment, do not pay again—go back to Step 1, change only the team name, and resubmit with the same screenshot and UTR.';
+          setSubmitErrorField('teamName');
+          setSubmitError(conflictMessage);
+          setTeamNameStatus('taken');
+          setTeamNameFeedback(conflictMessage);
+          setToast({ type: 'error', message: 'Team name already registered. Do not pay again.' });
+          return;
+        }
+
+        if (response.status === 409 && data.field === 'transactionId') {
+          const utrMessage =
+            data.message || 'This Transaction ID (UTR) has already been registered.';
+          setSubmitErrorField('transactionId');
+          setSubmitError(utrMessage);
+          setErrors((prev) => ({ ...prev, transactionId: utrMessage }));
+          setToast({ type: 'error', message: utrMessage });
+          return;
+        }
+
         throw new Error(data.message || 'Unable to submit registration. Please try again.');
       }
 
@@ -445,6 +580,7 @@ export function RegisterPage() {
       setStep(3);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
+      setSubmitErrorField('');
       setSubmitError(err.message || 'Network error. Please check your connection and try again.');
       setToast({ type: 'error', message: err.message || 'Submission failed.' });
     } finally {
@@ -452,8 +588,18 @@ export function RegisterPage() {
     }
   };
 
+  const handleChangeTeamNameFromConflict = () => {
+    skipNextCheckRef.current = true;
+    setStepDirection('back');
+    setStep(1);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setTimeout(() => teamNameInputRef.current?.focus(), 180);
+  };
+
   const resetForNewTeam = () => {
     setTeamName('');
+    setTeamNameStatus('idle');
+    setTeamNameFeedback('');
     setTotalMembers(2);
     setTeamLead({ name: '', rollNo: '', email: '', phone: '', year: '', collegeName: '' });
     setTeammateSlots([createEmptyTeammate(), createEmptyTeammate(), createEmptyTeammate()]);
@@ -463,6 +609,7 @@ export function RegisterPage() {
     setScreenshotPreview('');
     setTransactionId('');
     setSubmitError('');
+    setSubmitErrorField('');
     setSubmittedRecord(null);
     setStep(1);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -542,17 +689,72 @@ export function RegisterPage() {
                     Team Name <span className="text-red-500">*</span>
                   </label>
                   <input
+                    ref={teamNameInputRef}
                     id="teamName"
                     type="text"
+                    maxLength={50}
                     placeholder="e.g., Innovators Hub"
                     value={teamName}
                     onChange={(e) => {
                       setTeamName(e.target.value);
                       clearError('teamName');
+                      if (submitErrorField === 'teamName') {
+                        setSubmitError('');
+                        setSubmitErrorField('');
+                      }
                     }}
-                    className={`form-input ${errors.teamName ? 'form-input-error' : ''}`}
+                    onBlur={() => {
+                      const cleaned = cleanTeamName(teamName);
+                      if (cleaned !== teamName) {
+                        skipNextCheckRef.current = true;
+                        setTeamName(cleaned);
+                      }
+                    }}
+                    aria-describedby="teamName-feedback"
+                    className={`form-input ${
+                      errors.teamName || teamNameStatus === 'taken' || teamNameStatus === 'invalid'
+                        ? 'form-input-error'
+                        : teamNameStatus === 'available'
+                          ? 'border-emerald-400 focus:border-emerald-500 focus:ring-emerald-100'
+                          : ''
+                    }`}
                   />
-                  <FieldError message={errors.teamName} />
+                  <div id="teamName-feedback" className="mt-1.5 min-h-[18px]" aria-live="polite">
+                    {teamNameStatus === 'checking' && (
+                      <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-navy" />
+                        <span>Checking availability...</span>
+                      </p>
+                    )}
+                    {teamNameStatus === 'available' && (
+                      <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                        <span>{teamNameFeedback || 'Team name is available'}</span>
+                      </p>
+                    )}
+                    {(teamNameStatus === 'taken' || teamNameStatus === 'invalid') && (
+                      <p className="flex items-start gap-1.5 text-xs font-medium text-red-600">
+                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>{teamNameFeedback || errors.teamName}</span>
+                      </p>
+                    )}
+                    {teamNameStatus === 'error' && (
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-amber-700">
+                        <span className="inline-flex items-start gap-1.5">
+                          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                          <span>{teamNameFeedback}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setCheckRetryNonce((n) => n + 1)}
+                          className="font-bold text-navy underline underline-offset-2 hover:text-navy-hover"
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    )}
+                    {teamNameStatus === 'idle' && <FieldError message={errors.teamName} />}
+                  </div>
                 </div>
 
                 <div>
@@ -867,11 +1069,25 @@ export function RegisterPage() {
               </p>
               <button
                 type="submit"
-                className="btn-shimmer btn-cta-glow inline-flex items-center justify-center gap-2 rounded-2xl bg-navy px-7 py-3.5 text-sm font-bold text-white shadow-navy transition-all duration-200 hover:-translate-y-0.5 hover:bg-navy-hover sm:text-base"
+                disabled={
+                  teamNameStatus === 'checking' ||
+                  teamNameStatus === 'taken' ||
+                  teamNameStatus === 'invalid'
+                }
+                className="btn-shimmer btn-cta-glow inline-flex items-center justify-center gap-2 rounded-2xl bg-navy px-7 py-3.5 text-sm font-bold text-white shadow-navy transition-all duration-200 hover:-translate-y-0.5 hover:bg-navy-hover disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 sm:text-base"
               >
                 <span className="relative z-10 inline-flex items-center gap-2">
-                  Proceed to Payment
-                  <ArrowRight className="h-4.5 w-4.5" />
+                  {teamNameStatus === 'checking' ? (
+                    <>
+                      <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                      Checking Team Name...
+                    </>
+                  ) : (
+                    <>
+                      Proceed to Payment
+                      <ArrowRight className="h-4.5 w-4.5" />
+                    </>
+                  )}
                 </span>
               </button>
             </div>
@@ -893,7 +1109,7 @@ export function RegisterPage() {
                   <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     Team Name
                   </span>
-                  <span className="font-bold text-navy">{teamName}</span>
+                  <span className="font-bold text-navy">{cleanTeamName(teamName)}</span>
                 </div>
                 <div>
                   <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -1128,12 +1344,38 @@ export function RegisterPage() {
                     <FieldError message={errors.transactionId} />
                   </div>
 
-                  {submitError && (
-                    <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-xs font-medium text-red-700">
+                  {submitError && submitErrorField === 'teamName' ? (
+                    <div
+                      role="alert"
+                      className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950"
+                    >
+                      <div className="flex items-start gap-2">
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                        <div className="space-y-2">
+                          <p className="text-sm font-extrabold text-red-700">
+                            Team name already taken — Do not pay again
+                          </p>
+                          <p className="leading-relaxed text-amber-900">{submitError}</p>
+                          <button
+                            type="button"
+                            onClick={handleChangeTeamNameFromConflict}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-navy-hover"
+                          >
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                            Change Team Name
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : submitError ? (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-xs font-medium text-red-700"
+                    >
                       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                       <span>{submitError}</span>
                     </div>
-                  )}
+                  ) : null}
                 </div>
 
                 <button

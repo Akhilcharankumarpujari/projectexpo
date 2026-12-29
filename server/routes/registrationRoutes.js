@@ -2,10 +2,26 @@ import express from 'express';
 import rateLimit from 'express-rate-limit';
 import Registration from '../models/Registration.js';
 import { uploadScreenshot } from '../middleware/upload.js';
-import { uploadBufferToCloudinary } from '../config/cloudinary.js';
-import { validateRegistrationPayload } from '../utils/validation.js';
+import { deleteFromCloudinary, uploadBufferToCloudinary } from '../config/cloudinary.js';
+import {
+  DUPLICATE_TEAM_NAME_MESSAGE,
+  validateRegistrationPayload,
+  validateTeamName,
+} from '../utils/validation.js';
 
 const router = express.Router();
+
+const checkTeamNameLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    available: false,
+    valid: false,
+    message: 'Too many team name checks. Please pause a moment and try again.',
+  },
+});
 
 const registerLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -27,6 +43,52 @@ const parseJsonField = (value, fallback) => {
   }
 };
 
+const isDuplicateField = (err, fieldName) => {
+  if (err?.code !== 11000) return false;
+  if (err.keyPattern && Object.prototype.hasOwnProperty.call(err.keyPattern, fieldName)) {
+    return true;
+  }
+  if (err.keyValue && Object.prototype.hasOwnProperty.call(err.keyValue, fieldName)) {
+    return true;
+  }
+  return false;
+};
+
+// Live availability check (registered before any parameterized /register/:id routes)
+router.get('/register/check-team-name', checkTeamNameLimiter, async (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+
+  try {
+    const check = validateTeamName(req.query.name);
+    if (!check.isValid) {
+      return res.status(200).json({
+        available: false,
+        valid: false,
+        message: check.message,
+      });
+    }
+
+    const exists = await Registration.exists({ teamNameNormalized: check.teamNameNormalized });
+    if (exists) {
+      return res.status(200).json({
+        available: false,
+        valid: true,
+        normalizedName: check.teamNameNormalized,
+        message: 'This team name is already taken. Please choose another name.',
+      });
+    }
+
+    return res.status(200).json({
+      available: true,
+      valid: true,
+      normalizedName: check.teamNameNormalized,
+      message: 'Team name is available',
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.post('/register', registerLimiter, (req, res, next) => {
   uploadScreenshot(req, res, async (uploadErr) => {
     if (uploadErr) {
@@ -38,6 +100,8 @@ router.post('/register', registerLimiter, (req, res, next) => {
             : uploadErr.message || 'Invalid payment screenshot upload.',
       });
     }
+
+    let uploadedPublicId = null;
 
     try {
       if (!req.file) {
@@ -66,14 +130,28 @@ router.post('/register', registerLimiter, (req, res, next) => {
         });
       }
 
+      // Check duplicate team name (case-insensitive, collapsed spaces) BEFORE uploading to Cloudinary
+      const existingTeamName = await Registration.exists({
+        teamNameNormalized: data.teamNameNormalized,
+      });
+
+      if (existingTeamName) {
+        return res.status(409).json({
+          success: false,
+          field: 'teamName',
+          message: DUPLICATE_TEAM_NAME_MESSAGE,
+        });
+      }
+
       // Check duplicate UTR before uploading to Cloudinary
-      const existing = await Registration.findOne({ transactionId: data.transactionId })
+      const existingUtr = await Registration.findOne({ transactionId: data.transactionId })
         .select('_id')
         .lean();
 
-      if (existing) {
+      if (existingUtr) {
         return res.status(409).json({
           success: false,
+          field: 'transactionId',
           message:
             'This Transaction ID (UTR) has already been registered. Please check your UTR or contact the organizers.',
         });
@@ -85,9 +163,11 @@ router.post('/register', registerLimiter, (req, res, next) => {
       const uploadResult = await uploadBufferToCloudinary(req.file.buffer, {
         public_id: `utr_${data.transactionId}_${Date.now()}`,
       });
+      uploadedPublicId = uploadResult.public_id || null;
 
       const registration = await Registration.create({
         teamName: data.teamName,
+        teamNameNormalized: data.teamNameNormalized,
         totalMembers: data.totalMembers,
         teamLead: data.teamLead,
         teammates: data.teammates,
@@ -113,6 +193,29 @@ router.post('/register', registerLimiter, (req, res, next) => {
         },
       });
     } catch (err) {
+      if (err?.code === 11000) {
+        if (uploadedPublicId) {
+          await deleteFromCloudinary(uploadedPublicId);
+        }
+
+        if (isDuplicateField(err, 'teamNameNormalized')) {
+          return res.status(409).json({
+            success: false,
+            field: 'teamName',
+            message: DUPLICATE_TEAM_NAME_MESSAGE,
+          });
+        }
+
+        if (isDuplicateField(err, 'transactionId')) {
+          return res.status(409).json({
+            success: false,
+            field: 'transactionId',
+            message:
+              'This Transaction ID (UTR) has already been registered. Please check your UTR or contact the organizers.',
+          });
+        }
+      }
+
       return next(err);
     }
   });
