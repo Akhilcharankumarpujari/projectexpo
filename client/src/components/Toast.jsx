@@ -32,7 +32,7 @@ export function Toast({ toast, onClose }) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-5 right-5 z-50 max-w-sm animate-scale-in"
+      className="fixed bottom-4 left-4 right-4 z-50 animate-scale-in sm:bottom-5 sm:left-auto sm:right-5 sm:max-w-sm"
     >
       <div
         className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 shadow-card-hover ${style.container}`}

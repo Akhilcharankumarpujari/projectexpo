@@ -94,7 +94,7 @@ function Stepper({ currentStep }) {
   ];
 
   return (
-    <div className="mb-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-card sm:px-6 sm:py-5">
+    <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-card sm:mb-8 sm:px-6 sm:py-5">
       <div className="flex items-center justify-between gap-3">
         {steps.map((step, idx) => {
           const isCompleted = currentStep > step.id;
@@ -625,7 +625,7 @@ export function RegisterPage() {
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
         <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
           <Link
             to="/"
@@ -654,9 +654,9 @@ export function RegisterPage() {
         </div>
       </header>
 
-      <main className="animate-page-enter mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
+      <main className="animate-page-enter mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
         {step !== 3 && (
-          <div className="mb-6">
+          <div className="mb-5 sm:mb-6">
             <h1 className="text-2xl font-extrabold tracking-tight text-navy sm:text-3xl">
               Team Registration
             </h1>
@@ -674,7 +674,7 @@ export function RegisterPage() {
             key="step-1"
             onSubmit={handleProceedToPayment}
             noValidate
-            className={`space-y-6 ${
+            className={`space-y-5 sm:space-y-6 ${
               stepDirection === 'back' ? 'animate-step-back' : 'animate-step-forward'
             }`}
           >
@@ -1107,7 +1107,7 @@ export function RegisterPage() {
             key="step-2"
             onSubmit={handleSubmitRegistration}
             noValidate
-            className="animate-step-forward space-y-6"
+            className="animate-step-forward space-y-5 sm:space-y-6"
           >
             {/* Mini Summary Bar */}
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-card">
@@ -1426,7 +1426,7 @@ export function RegisterPage() {
         {step === 3 && submittedRecord && (
           <div className="mx-auto max-w-2xl animate-fade-up">
             <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card">
-              <div className="bg-navy px-6 py-10 text-center text-white sm:px-8">
+              <div className="bg-navy px-6 py-8 text-center text-white sm:px-8 sm:py-10">
                 <div className="animate-pop-bounce mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg ring-4 ring-emerald-400/30">
                   <Check className="h-9 w-9" strokeWidth={3} />
                 </div>
@@ -1441,7 +1441,7 @@ export function RegisterPage() {
                 </p>
               </div>
 
-              <div className="p-6 sm:p-8">
+              <div className="p-5 sm:p-8">
                 <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-canvas p-5 sm:grid-cols-2">
                   <div>
                     <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
@@ -1483,7 +1483,7 @@ export function RegisterPage() {
                     Team Roster
                   </h2>
                   <ul className="mt-3 divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
-                    <li className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3">
                       <div>
                         <p className="text-sm font-bold text-navy">
                           {submittedRecord.teamLead?.name}{' '}
@@ -1503,7 +1503,7 @@ export function RegisterPage() {
                     {submittedRecord.teammates?.map((member, idx) => (
                       <li
                         key={`${member.email}-${idx}`}
-                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+                        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3"
                       >
                         <div>
                           <p className="text-sm font-bold text-slate-800">{member.name}</p>

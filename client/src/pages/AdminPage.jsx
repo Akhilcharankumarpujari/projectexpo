@@ -419,7 +419,7 @@ export function AdminPage() {
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-3">
             <Link
@@ -462,24 +462,24 @@ export function AdminPage() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-7 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 sm:py-7">
         {/* Top Stats Row */}
-        <div className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
           {statCards.map((card) => {
             const Icon = card.icon;
             return (
               <div
                 key={card.label}
-                className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-card sm:p-5"
+                className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-card sm:gap-3.5 sm:p-5"
               >
-                <div className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${card.tone}`}>
-                  <Icon className="h-5 w-5" />
+                <div className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11 ${card.tone}`}>
+                  <Icon className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
                 </div>
                 <div className="min-w-0">
-                  <p className="tabular-nums text-2xl font-extrabold text-navy sm:text-3xl">
+                  <p className="tabular-nums text-2xl font-extrabold leading-tight text-navy sm:text-3xl">
                     {card.value}
                   </p>
-                  <p className="truncate text-xs font-semibold text-slate-500">{card.label}</p>
+                  <p className="text-[11px] font-semibold leading-tight text-slate-500 sm:text-xs">{card.label}</p>
                 </div>
               </div>
             );
@@ -487,7 +487,7 @@ export function AdminPage() {
         </div>
 
         {/* Controls Bar */}
-        <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-card lg:flex-row lg:items-center lg:justify-between">
+        <div className="mt-5 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-card sm:mt-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative flex-1 sm:max-w-sm">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -500,7 +500,7 @@ export function AdminPage() {
               />
             </div>
 
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
               {STATUS_TABS.map((tab) => {
                 const active = statusFilter === tab;
                 return (

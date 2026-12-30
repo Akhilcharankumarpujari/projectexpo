@@ -7,7 +7,7 @@ function PhotoCard({ photo, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="group relative w-[290px] shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-navy/30 hover:shadow-card-hover sm:w-[340px]"
+      className="group relative w-[268px] shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-navy/30 hover:shadow-card-hover sm:w-[340px]"
     >
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-navy">
         <img
@@ -73,7 +73,7 @@ export function GalleryMarquee() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 flex flex-col items-center gap-3 text-center sm:mb-6 sm:flex-row sm:justify-between sm:text-left">
         <p className="text-sm text-slate-500">
           Hover or tap any photo to pause • Click to open full gallery view
         </p>
@@ -153,7 +153,7 @@ export function GalleryMarquee() {
               type="button"
               onClick={closeLightbox}
               aria-label="Close lightbox"
-              className="absolute right-3 top-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full bg-navy/85 text-white transition-colors hover:bg-navy"
+              className="absolute right-3 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full bg-navy/85 text-white transition-colors hover:bg-navy"
             >
               <X className="h-4.5 w-4.5" />
             </button>

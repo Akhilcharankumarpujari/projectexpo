@@ -5,7 +5,7 @@ import { CONTACT_EMAIL, CONTACT_PHONE } from '../config/env';
 export function Footer() {
   return (
     <footer className="mt-auto border-t border-navy-light/30 bg-navy text-white">
-      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-8 text-center sm:flex-row sm:px-6 sm:text-left">
+      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-6 text-center sm:flex-row sm:px-6 sm:py-8 sm:text-left">
         <div>
           <p className="text-xs font-extrabold tracking-[0.18em] text-gold sm:text-sm">
             RAGHU ENGINEERING COLLEGE • LEARN • CREATE • INNOVATE

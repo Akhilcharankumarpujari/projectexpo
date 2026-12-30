@@ -32,7 +32,7 @@ export function CountdownTimer() {
 
   if (timeLeft.expired) {
     return (
-      <div className="mx-auto mt-8 inline-flex items-center gap-2.5 rounded-2xl border border-gold-border bg-gold-soft px-6 py-4 text-base font-bold text-navy shadow-card sm:text-lg">
+      <div className="mx-auto mt-4 inline-flex items-center gap-2.5 rounded-2xl border border-gold-border bg-gold-soft px-6 py-4 text-base font-bold text-navy shadow-card sm:mt-7 sm:text-lg">
         <Sparkles className="h-5 w-5 text-gold-hover" />
         <span>Mega Project Expo 2.0 is Live Today!</span>
       </div>
@@ -47,7 +47,7 @@ export function CountdownTimer() {
   ];
 
   return (
-    <div className="mx-auto mt-8 max-w-xl" aria-label="Countdown to Mega Project Expo 2.0">
+    <div className="mx-auto mt-4 max-w-xl sm:mt-7" aria-label="Countdown to Mega Project Expo 2.0">
       <div className="grid grid-cols-4 gap-2.5 sm:gap-4">
         {units.map((unit) => (
           <div

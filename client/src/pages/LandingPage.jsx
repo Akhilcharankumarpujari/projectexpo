@@ -46,19 +46,19 @@ const LOGOS = [
     src: '/logos/silver-jubilee.png',
     alt: '25 Years Silver Jubilee - Raghu Engineering College',
     label: '25 Years Silver Jubilee',
-    sizeClass: 'h-14 sm:h-20',
+    sizeClass: 'h-12 sm:h-20',
   },
   {
     src: '/logos/rec-crest.png',
     alt: 'Raghu Engineering College Crest',
     label: 'REC Crest',
-    sizeClass: 'h-14 sm:h-[76px]',
+    sizeClass: 'h-12 sm:h-[76px]',
   },
   {
     src: '/logos/scope-iot.png',
     alt: 'RAGHU SCOPE IoT',
     label: 'RAGHU SCOPE IoT',
-    sizeClass: 'h-14 sm:h-20',
+    sizeClass: 'h-12 sm:h-20',
   },
 ];
 
@@ -226,13 +226,13 @@ function ImpactStats() {
           </span>
           <span className="h-px w-8 bg-slate-200" />
         </div>
-        <div className="grid grid-cols-1 gap-6 divide-y divide-slate-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <div className="grid grid-cols-1 gap-0 divide-y divide-slate-100 sm:grid-cols-3 sm:gap-6 sm:divide-x sm:divide-y-0">
           {stats.map((stat) => {
             const Icon = stat.icon;
             return (
               <div
                 key={stat.label}
-                className="flex flex-col items-center pt-5 text-center first:pt-0 sm:px-4 sm:pt-0"
+                className="flex flex-col items-center py-4 text-center first:pt-0 last:pb-0 sm:px-4 sm:py-0"
               >
                 <div className="mb-2.5 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-navy-soft text-navy">
                   <Icon className="h-5 w-5" />
@@ -306,7 +306,7 @@ export function LandingPage() {
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
       {/* Sticky Glassmorphic Navbar */}
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:h-[72px] sm:px-6">
           <a href="#top" className="flex items-center gap-2.5">
             <img
@@ -378,7 +378,7 @@ export function LandingPage() {
 
       <main id="top" className="flex-1">
         {/* Hero Section */}
-        <section className="hero-grid-bg relative overflow-hidden border-b border-slate-200/80 pb-24 pt-10 sm:pb-28 sm:pt-14">
+        <section className="hero-grid-bg relative overflow-hidden border-b border-slate-200/80 pb-16 pt-4 sm:pb-24 sm:pt-10">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -top-32 left-1/2 h-[420px] w-[780px] -translate-x-1/2 rounded-full bg-gradient-to-b from-gold-soft/70 via-navy-soft/50 to-transparent blur-3xl"
@@ -386,7 +386,7 @@ export function LandingPage() {
 
           <div className="relative mx-auto max-w-5xl px-4 text-center sm:px-6">
             {/* Official Logo Strip (matching event poster) */}
-            <div className="mx-auto mb-8 inline-flex flex-wrap items-center justify-center gap-4 rounded-2xl border border-slate-200/90 bg-white px-5 py-3.5 shadow-card sm:flex-nowrap sm:gap-0 sm:px-7 sm:py-4">
+            <div className="mx-auto mb-4 inline-flex flex-nowrap items-center justify-center gap-3 rounded-2xl border border-slate-200/90 bg-white px-3.5 py-2.5 shadow-card sm:mb-7 sm:gap-0 sm:px-7 sm:py-4">
               {LOGOS.map((logo, idx) => (
                 <div
                   key={logo.label}
@@ -418,7 +418,7 @@ export function LandingPage() {
             </p>
 
             {/* Date Pill (matching poster style) */}
-            <div className="mt-6 flex justify-center">
+            <div className="mt-4 flex justify-center sm:mt-6">
               <span className="inline-flex items-center gap-3 rounded-full border-2 border-navy bg-white px-5 py-2 text-sm font-extrabold tracking-wide text-navy shadow-sm sm:text-base">
                 <CalendarDays className="h-5 w-5 text-[#6D28D9]" />
                 <span className="h-4 w-px bg-navy/30" />
@@ -427,7 +427,7 @@ export function LandingPage() {
             </div>
 
             {/* Highlighted Early Bird Offer Banner (inspired by event poster) */}
-            <div className="mx-auto mt-7 max-w-lg">
+            <div className="mx-auto mt-5 max-w-lg sm:mt-7">
               <div className="relative inline-flex flex-col items-center">
                 {/* Purple Ribbon Top Badge */}
                 <div className="relative z-10 -mb-2.5 inline-flex -rotate-1 items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#5B21B6] via-[#7C3AED] to-[#6D28D9] px-5 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-white shadow-md sm:text-sm">
@@ -436,31 +436,31 @@ export function LandingPage() {
                   <Sparkles className="h-3.5 w-3.5 text-gold-soft" />
                 </div>
 
-                {/* Golden Ticket + Struck Normal Price */}
-                <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-                  <div className="relative flex items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-[#D97706] bg-gradient-to-br from-[#FDE68A] via-[#FBBF24] to-[#F59E0B] px-7 py-3 shadow-lg ring-4 ring-gold-soft/80">
+                {/* Golden Ticket + Struck Normal Price (always side-by-side on mobile) */}
+                <div className="flex flex-nowrap items-stretch justify-center gap-2 sm:gap-4">
+                  <div className="relative flex shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded-xl border-2 border-[#D97706] bg-gradient-to-br from-[#FDE68A] via-[#FBBF24] to-[#F59E0B] px-4 py-2.5 shadow-lg ring-4 ring-gold-soft/80 min-[400px]:px-6 sm:gap-2 sm:px-7 sm:py-3">
                     <span
                       aria-hidden="true"
-                      className="absolute -left-2.5 top-1/2 h-5 w-5 -translate-y-1/2 rounded-full border-r-2 border-[#D97706] bg-canvas"
+                      className="absolute -left-2 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border-r-2 border-[#D97706] bg-canvas sm:-left-2.5 sm:h-5 sm:w-5"
                     />
                     <span
                       aria-hidden="true"
-                      className="absolute -right-2.5 top-1/2 h-5 w-5 -translate-y-1/2 rounded-full border-l-2 border-[#D97706] bg-canvas"
+                      className="absolute -right-2 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border-l-2 border-[#D97706] bg-canvas sm:-right-2.5 sm:h-5 sm:w-5"
                     />
-                    <span className="tabular-nums text-3xl font-extrabold tracking-tight text-[#4C1D95] drop-shadow-sm sm:text-4xl">
+                    <span className="tabular-nums text-[26px] font-extrabold leading-none tracking-tight text-[#4C1D95] drop-shadow-sm min-[400px]:text-3xl sm:text-4xl">
                       ₹{REGISTRATION_FEE}
                     </span>
-                    <span className="rounded-md bg-white/80 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-navy">
+                    <span className="whitespace-nowrap rounded-md bg-white/80 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-navy min-[400px]:px-2 min-[400px]:text-[10px]">
                       Per Team
                     </span>
                   </div>
 
                   {ORIGINAL_FEE > REGISTRATION_FEE && (
-                    <div className="flex flex-col items-center rounded-xl border border-[#7C3AED]/35 bg-white px-4 py-2 text-center shadow-sm sm:items-start sm:text-left">
-                      <span className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-500">
+                    <div className="flex shrink-0 flex-col items-center justify-center rounded-xl border border-[#7C3AED]/35 bg-white px-2.5 py-2 text-center shadow-sm min-[400px]:px-3.5 sm:items-start sm:px-4 sm:text-left">
+                      <span className="whitespace-nowrap text-[9px] font-extrabold uppercase tracking-[0.08em] text-slate-500 min-[400px]:text-[10px] min-[400px]:tracking-[0.12em]">
                         Normal Price
                       </span>
-                      <span className="tabular-nums text-lg font-extrabold text-slate-400 line-through decoration-red-500 decoration-2">
+                      <span className="tabular-nums text-base font-extrabold leading-tight text-slate-400 line-through decoration-red-500 decoration-2 min-[400px]:text-lg">
                         ₹{ORIGINAL_FEE}
                       </span>
                     </div>
@@ -468,7 +468,7 @@ export function LandingPage() {
                 </div>
 
                 {ORIGINAL_FEE > REGISTRATION_FEE && (
-                  <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-gold-soft px-3.5 py-1 text-xs font-extrabold text-gold-dark ring-1 ring-gold-border/80">
+                  <p className="mt-2.5 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-gold-soft px-3 py-1 text-[11px] font-extrabold text-gold-dark ring-1 ring-gold-border/80 sm:px-3.5 sm:text-xs">
                     <Tag className="h-3.5 w-3.5" />
                     Save ₹{ORIGINAL_FEE - REGISTRATION_FEE} per team • Limited Early Bird Slots!
                   </p>
@@ -480,7 +480,7 @@ export function LandingPage() {
             <CountdownTimer />
 
             {/* Primary CTA */}
-            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:mt-8 sm:flex-row">
               <Link
                 to="/register"
                 className="btn-shimmer btn-cta-glow group inline-flex w-full items-center justify-center gap-2.5 rounded-2xl bg-navy px-8 py-4 text-base font-bold text-white shadow-navy transition-all duration-200 hover:-translate-y-0.5 hover:bg-navy-hover sm:w-auto"
@@ -504,7 +504,7 @@ export function LandingPage() {
         <ImpactStats />
 
         {/* Features & Interactive Innovation Tracks */}
-        <section id="features" className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-24">
+        <section id="features" className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:py-24">
           <div className="mx-auto max-w-2xl text-center">
             <span className="inline-block rounded-full bg-navy-soft px-3.5 py-1 text-xs font-bold uppercase tracking-[0.15em] text-navy">
               Why Participate
@@ -518,7 +518,7 @@ export function LandingPage() {
             </p>
           </div>
 
-          <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid grid-cols-1 gap-5 sm:mt-12 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((feature, index) => (
               <FeatureCard key={feature.title} feature={feature} index={index} />
             ))}
@@ -527,7 +527,7 @@ export function LandingPage() {
           {/* Interactive Innovation Tracks */}
           <div
             ref={tracksRef}
-            className={`reveal mt-16 rounded-3xl border border-slate-200 bg-white p-6 shadow-card transition-all duration-300 hover:border-[#0B2253]/25 sm:p-8 ${
+            className={`reveal mt-10 rounded-3xl border border-slate-200 bg-white p-5 shadow-card transition-all duration-300 hover:border-[#0B2253]/25 sm:mt-14 sm:p-8 ${
               tracksInView ? 'is-visible' : ''
             }`}
           >
@@ -583,7 +583,7 @@ export function LandingPage() {
         {/* Requirements & Guidelines */}
         <section
           id="requirements"
-          className="border-y border-slate-200/80 bg-white py-20 sm:py-24"
+          className="border-y border-slate-200/80 bg-white py-14 sm:py-20 lg:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="mx-auto max-w-2xl text-center">
@@ -598,7 +598,7 @@ export function LandingPage() {
               </p>
             </div>
 
-            <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-8 grid grid-cols-1 gap-5 sm:mt-12 sm:grid-cols-2 lg:grid-cols-3">
               {REQUIREMENTS.map((item, index) => (
                 <RequirementCard key={item.title} item={item} index={index} />
               ))}
@@ -635,7 +635,7 @@ export function LandingPage() {
         </section>
 
         {/* Project Expo 1.0 Photo Gallery */}
-        <section id="gallery" className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-24">
+        <section id="gallery" className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:py-24">
           <div className="mx-auto max-w-2xl text-center">
             <span className="inline-block rounded-full bg-navy-soft px-3.5 py-1 text-xs font-bold uppercase tracking-[0.15em] text-navy">
               Throwback Moments
@@ -648,29 +648,31 @@ export function LandingPage() {
             </p>
           </div>
 
-          <div className="mt-10">
+          <div className="mt-8 sm:mt-10">
             <GalleryMarquee />
           </div>
         </section>
 
         {/* Bottom CTA Strip */}
-        <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
-          <div className="overflow-hidden rounded-3xl border border-navy/10 bg-navy px-6 py-12 text-center text-white shadow-navy sm:px-12">
+        <section className="mx-auto max-w-6xl px-4 pb-14 sm:px-6 sm:pb-20">
+          <div className="overflow-hidden rounded-3xl border border-navy/10 bg-navy px-6 py-10 text-center text-white shadow-navy sm:px-12 sm:py-12">
             <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-gold">
               {EVENT_DATE_DISPLAY} • Raghu Engineering College
             </p>
-            <div className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#5B21B6] to-[#7C3AED] px-4 py-1 text-xs font-extrabold uppercase tracking-[0.16em] text-white shadow-sm">
+            <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#5B21B6] to-[#7C3AED] px-4 py-1 text-xs font-extrabold uppercase tracking-[0.16em] text-white shadow-sm">
               <Sparkles className="h-3.5 w-3.5 text-gold-soft" />
               Limited Early Bird Offer
             </div>
             <h2 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-4xl">
               Lock Your Slot for{' '}
-              <span className="text-gold">₹{REGISTRATION_FEE}</span>
-              {ORIGINAL_FEE > REGISTRATION_FEE && (
-                <span className="ml-2.5 text-lg font-bold text-slate-400 line-through decoration-red-400 sm:text-2xl">
-                  ₹{ORIGINAL_FEE}
-                </span>
-              )}
+              <span className="inline-flex items-baseline gap-2 whitespace-nowrap">
+                <span className="text-gold">₹{REGISTRATION_FEE}</span>
+                {ORIGINAL_FEE > REGISTRATION_FEE && (
+                  <span className="text-lg font-bold text-slate-400 line-through decoration-red-400 sm:text-2xl">
+                    ₹{ORIGINAL_FEE}
+                  </span>
+                )}
+              </span>
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm text-slate-300 sm:text-base">
               Bring your working prototype, meet industry mentors, and compete for the ₹20,000 prize
