@@ -21,25 +21,6 @@
   background-size: 28px 28px;
 }
 
-/* =========================================================
- * Gallery Marquee (explicit CSS keyframes, true LTR loop)
- * ========================================================= */
-@keyframes expo-marquee-ltr {
-  0% {
-    transform: translate3d(-50%, 0, 0);
-  }
-  100% {
-    transform: translate3d(0%, 0, 0);
-  }
-}
-
-.expo-marquee-track {
-  display: flex;
-  width: max-content;
-  will-change: transform;
-  animation: expo-marquee-ltr 28s linear infinite;
-}
-
 /* Subtle edge fade masks for gallery */
 .marquee-mask {
   mask-image: linear-gradient(to right, transparent, black 2%, black 98%, transparent);
@@ -352,38 +333,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .animate-shine-border {
-    animation: none;
-  }
-}
-
-/* =========================================================
- * Magic UI Marquee (opposite-direction domain tracks)
- * ========================================================= */
-@keyframes magic-marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(calc(-100% - var(--gap, 1rem)));
-  }
-}
-
-.animate-magic-marquee {
-  animation: magic-marquee var(--duration, 30s) linear infinite;
-}
-
-.animate-magic-marquee-reverse {
-  animation: magic-marquee var(--duration, 30s) linear infinite reverse;
-}
-
-.magic-marquee-group:hover .animate-magic-marquee,
-.magic-marquee-group:hover .animate-magic-marquee-reverse {
-  animation-play-state: paused;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-magic-marquee,
-  .animate-magic-marquee-reverse {
     animation: none;
   }
 }

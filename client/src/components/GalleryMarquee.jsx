@@ -14,7 +14,8 @@ function PhotoCard({ photo, onClick }) {
         <img
           src={photo.src}
           alt={photo.title}
-          loading="eager"
+          loading="lazy"
+          decoding="async"
           draggable="false"
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
@@ -123,6 +124,7 @@ export function GalleryMarquee() {
               <img
                 src={activePhoto.src}
                 alt={activePhoto.title}
+                decoding="async"
                 className="h-full w-full object-contain"
               />
 

@@ -6,8 +6,7 @@ const ScrollVelocityContext = createContext({
 
 /**
  * Magic UI-style ScrollVelocityContainer (zero extra dependencies).
- * Measures smoothed vertical scroll velocity and shares it with child rows
- * without triggering React re-renders on every frame.
+ * Runs decay `rAF` ONLY while scrolling / coasting (0% idle CPU cost).
  */
 export function ScrollVelocityContainer({ children, className = '' }) {
   const velocityRef = useRef(0);
@@ -22,32 +21,36 @@ export function ScrollVelocityContainer({ children, className = '' }) {
     let lastTime = performance.now();
     let rafId = 0;
 
+    const decay = () => {
+      velocityRef.current *= 0.9;
+      if (Math.abs(velocityRef.current) < 0.01) {
+        velocityRef.current = 0;
+        rafId = 0;
+        return;
+      }
+      rafId = requestAnimationFrame(decay);
+    };
+
     const handleScroll = () => {
       const now = performance.now();
       const y = window.scrollY;
       const dt = Math.max(now - lastTime, 8);
       const instantVelocity = (y - lastY) / dt; // px/ms
-      // Smooth boost clamped so wild wheel flicks stay readable
       const clamped = Math.max(-4.5, Math.min(4.5, instantVelocity * 2.2));
       velocityRef.current = velocityRef.current * 0.4 + clamped * 0.6;
       lastY = y;
       lastTime = now;
-    };
 
-    const decay = () => {
-      velocityRef.current *= 0.92;
-      if (Math.abs(velocityRef.current) < 0.01) {
-        velocityRef.current = 0;
+      if (!rafId) {
+        rafId = requestAnimationFrame(decay);
       }
-      rafId = requestAnimationFrame(decay);
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
-    rafId = requestAnimationFrame(decay);
 
     return () => {
       window.removeEventListener('scroll', handleScroll);
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
     };
   }, []);
 
@@ -64,7 +67,7 @@ export function ScrollVelocityContainer({ children, className = '' }) {
 
 /**
  * Single horizontally looping row whose speed and direction react to scroll velocity.
- * `baseVelocity` is measured in % of one half-track per second (e.g. 20 = steady, gentle loop).
+ * Automatically pauses `rAF` when scrolled off-screen.
  */
 export function ScrollVelocityRow({
   children,
@@ -75,6 +78,7 @@ export function ScrollVelocityRow({
   itemClassName = '',
 }) {
   const { getVelocity } = useContext(ScrollVelocityContext);
+  const rootRef = useRef(null);
   const trackRef = useRef(null);
   const [reducedMotion, setReducedMotion] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -93,11 +97,17 @@ export function ScrollVelocityRow({
     if (reducedMotion) return undefined;
 
     let rafId = 0;
+    let inView = true;
     let lastTime = performance.now();
     let offset = 0; // percentage in [-50, 0)
     let dirFactor = direction >= 0 ? 1 : -1;
 
     const tick = (now) => {
+      if (!inView) {
+        rafId = 0;
+        return;
+      }
+
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
 
@@ -112,7 +122,6 @@ export function ScrollVelocityRow({
       const moveBy = dirFactor * baseVelocity * (1 + speedBoost) * dt;
       offset -= moveBy;
 
-      // Seamless wrap across 2 identical halves (-50% .. 0%)
       if (offset <= -50) offset += 50;
       if (offset > 0) offset -= 50;
 
@@ -123,8 +132,40 @@ export function ScrollVelocityRow({
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const startLoop = () => {
+      if (!rafId && inView) {
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const el = rootRef.current;
+    const observer =
+      typeof IntersectionObserver !== 'undefined' && el
+        ? new IntersectionObserver(
+            ([entry]) => {
+              inView = entry.isIntersecting;
+              if (inView) {
+                startLoop();
+              } else if (rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = 0;
+              }
+            },
+            { rootMargin: '80px 0px' }
+          )
+        : null;
+
+    if (observer && el) {
+      observer.observe(el);
+    } else {
+      startLoop();
+    }
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      observer?.disconnect();
+    };
   }, [baseVelocity, direction, getVelocity, reducedMotion]);
 
   if (reducedMotion) {
@@ -138,7 +179,7 @@ export function ScrollVelocityRow({
   const items = Array.from({ length: repeats }, (_, idx) => idx);
 
   return (
-    <div className={`flex w-full overflow-hidden whitespace-nowrap ${className}`}>
+    <div ref={rootRef} className={`flex w-full overflow-hidden whitespace-nowrap ${className}`}>
       <div ref={trackRef} className="flex w-max shrink-0 will-change-transform">
         {/* Half A */}
         <div className="flex shrink-0 items-center">

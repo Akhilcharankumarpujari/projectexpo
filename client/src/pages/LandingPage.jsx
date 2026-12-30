@@ -295,7 +295,7 @@ function FeatureCard({ feature, index }) {
         inView ? 'is-visible' : ''
       }`}
     >
-      {<ShineBorder shineColor={['#A07CFE', '#FE8FB5', '#FFBE7B']} style={{ animationDelay: `${index * -1.2}s` }} />}
+      {<ShineBorder active={inView} shineColor={['#A07CFE', '#FE8FB5', '#FFBE7B']} style={{ animationDelay: `${index * -1.2}s` }} />}
       <div className="flex items-center gap-3.5">
         <div
           className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-105 ${feature.accent}`}
@@ -322,6 +322,7 @@ function RequirementCard({ item, index }) {
       }`}
     >
       <ShineBorder
+        active={inView}
         shineColor="black"
         style={{ animationDelay: `${index * -1.3}s` }}
       />
@@ -475,40 +476,46 @@ export function LandingPage() {
         <section className="hero-grid-bg relative overflow-hidden border-b border-slate-200/80 pb-16 pt-4 sm:pb-24 sm:pt-10">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-32 left-1/2 h-[420px] w-[780px] -translate-x-1/2 rounded-full bg-gradient-to-b from-gold-soft/70 via-navy-soft/50 to-transparent blur-3xl"
+            className="pointer-events-none absolute -top-28 left-1/2 h-[380px] w-[820px] -translate-x-1/2 bg-[radial-gradient(ellipse_at_center,rgba(254,243,199,0.72)_0%,rgba(232,238,249,0.45)_45%,transparent_72%)]"
           />
 
           <div className="relative mx-auto max-w-5xl px-4 text-center sm:px-6">
             {/* Official Logo Strip (matching event poster) */}
-            <div className="mx-auto mb-4 inline-flex flex-nowrap items-center justify-center gap-3 rounded-2xl border border-slate-200/90 bg-white px-3.5 py-2.5 shadow-card sm:mb-7 sm:gap-0 sm:px-7 sm:py-4">
-              {LOGOS.map((logo, idx) => (
-                <div
-                  key={logo.label}
-                  className={`flex items-center justify-center ${
-                    idx > 0
-                      ? 'sm:border-l sm:border-[#7C3AED]/30 sm:pl-6'
-                      : ''
-                  } ${idx < LOGOS.length - 1 ? 'sm:pr-6' : ''}`}
-                >
-                  <img
-                    src={logo.src}
-                    alt={logo.alt}
-                    className={`${logo.sizeClass} w-auto object-contain transition-transform duration-200 hover:scale-105`}
-                  />
-                </div>
-              ))}
+            <div className="mb-4 flex justify-center sm:mb-7">
+              <div className="inline-flex flex-nowrap items-center justify-center gap-3 rounded-2xl border border-slate-200/90 bg-white px-3.5 py-2.5 shadow-card sm:gap-0 sm:px-7 sm:py-4">
+                {LOGOS.map((logo, idx) => (
+                  <div
+                    key={logo.label}
+                    className={`flex items-center justify-center ${
+                      idx > 0
+                        ? 'sm:border-l sm:border-[#7C3AED]/30 sm:pl-6'
+                        : ''
+                    } ${idx < LOGOS.length - 1 ? 'sm:pr-6' : ''}`}
+                  >
+                    <img
+                      src={logo.src}
+                      alt={logo.alt}
+                      decoding="async"
+                      fetchPriority="high"
+                      className={`${logo.sizeClass} w-auto object-contain transition-transform duration-200 hover:scale-105`}
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
 
-            <TypingAnimation
-              as="p"
-              duration={38}
-              delay={120}
-              hideCursorOnComplete
-              skipAnimation={!playHeroIntro}
-              className="text-balance text-[11px] font-extrabold uppercase leading-snug tracking-[0.12em] text-navy/80 [word-spacing:0.18em] sm:text-sm sm:tracking-[0.16em] sm:[word-spacing:0.22em]"
-            >
-              Raghu Engineering College Presents
-            </TypingAnimation>
+            <div className="flex justify-center">
+              <TypingAnimation
+                as="p"
+                duration={38}
+                delay={120}
+                hideCursorOnComplete
+                skipAnimation={!playHeroIntro}
+                className="text-balance text-[11px] font-extrabold uppercase leading-snug tracking-[0.12em] text-navy/80 [word-spacing:0.18em] sm:text-sm sm:tracking-[0.16em] sm:[word-spacing:0.22em]"
+              >
+                Raghu Engineering College Presents
+              </TypingAnimation>
+            </div>
 
             <div className="mt-3">
               <ExpoTitle size="hero" delay={1480} duration={700} skipAnimation={!playHeroIntro} />

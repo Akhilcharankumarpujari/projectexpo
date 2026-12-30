@@ -73,6 +73,7 @@ export function Marquee({
     if (unitRef.current) ro?.observe(unitRef.current);
 
     let rafId = 0;
+    let inView = false;
     let lastNow = performance.now();
 
     const wrap = (val, width) => {
@@ -82,6 +83,11 @@ export function Marquee({
     };
 
     const tick = (now) => {
+      if (!inView) {
+        rafId = 0;
+        return;
+      }
+
       const dt = Math.min((now - lastNow) / 1000, 0.05);
       lastNow = now;
 
@@ -111,10 +117,41 @@ export function Marquee({
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
+    const startLoop = () => {
+      if (!rafId && inView) {
+        lastNow = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const hostEl = containerRef.current;
+    const io =
+      typeof IntersectionObserver !== 'undefined' && hostEl
+        ? new IntersectionObserver(
+            ([entry]) => {
+              inView = entry.isIntersecting;
+              if (inView) {
+                measure();
+                startLoop();
+              } else if (rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = 0;
+              }
+            },
+            { rootMargin: '140px 0px' }
+          )
+        : null;
+
+    if (io && hostEl) {
+      io.observe(hostEl);
+    } else {
+      inView = true;
+      startLoop();
+    }
 
     return () => {
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
+      io?.disconnect();
       ro?.disconnect();
     };
   }, [duration, reverse, reducedMotion]);

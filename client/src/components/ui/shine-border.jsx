@@ -1,11 +1,13 @@
 /**
  * Magic UI-style ShineBorder (zero extra dependencies).
  * Renders an animated gradient border overlay inside a `relative overflow-hidden` card.
+ * Pauses off-screen when `active={false}` to save mobile GPU/paint work.
  */
 export function ShineBorder({
   borderWidth = 2,
   duration = 8,
   shineColor = ['#A07CFE', '#FE8FB5', '#FFBE7B'],
+  active = true,
   className = '',
   style = {},
 }) {
@@ -24,9 +26,11 @@ export function ShineBorder({
         WebkitMaskComposite: 'xor',
         maskComposite: 'exclude',
         padding: 'var(--border-width)',
+        contain: 'paint',
+        animationPlayState: active ? 'running' : 'paused',
         ...style,
       }}
-      className={`animate-shine-border pointer-events-none absolute inset-0 z-10 size-full rounded-[inherit] will-change-[background-position] ${className}`}
+      className={`animate-shine-border pointer-events-none absolute inset-0 z-10 size-full rounded-[inherit] ${className}`}
     />
   );
 }

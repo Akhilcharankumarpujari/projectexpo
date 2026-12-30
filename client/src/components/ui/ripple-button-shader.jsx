@@ -150,6 +150,7 @@ export function RippleButtonShader({
   const canvasRef = useRef(null);
   const lastRippleAtRef = useRef(0);
   const navTimerRef = useRef(null);
+  const wakeRenderRef = useRef(null);
   const ripplesRef = useRef([
     { x: 0, y: 0, t: -1 },
     { x: 0, y: 0, t: -1 },
@@ -171,6 +172,7 @@ export function RippleButtonShader({
     ripplesRef.current[slot] = { x, y, t: now };
     nextSlotRef.current += 1;
     lastRippleAtRef.current = perfNow;
+    wakeRenderRef.current?.();
   };
 
   useEffect(
@@ -226,11 +228,54 @@ export function RippleButtonShader({
 
     let width = 1;
     let height = 1;
+    let cachedRadius = borderRadius;
+    const rippleUniformArray = new Float32Array(12);
+    let rafId = 0;
+
+    const drawFrame = (elapsed) => {
+      gl.uniform2f(uSize, width, height);
+      gl.uniform2f(uResolution, canvas.width, canvas.height);
+      gl.uniform1f(uRadius, cachedRadius);
+      gl.uniform1f(uTime, elapsed);
+
+      let hasActiveRipple = false;
+      for (let i = 0; i < 4; i += 1) {
+        const r = ripplesRef.current[i];
+        rippleUniformArray[i * 3] = r.x;
+        rippleUniformArray[i * 3 + 1] = r.y;
+        rippleUniformArray[i * 3 + 2] = r.t;
+        if (r.t >= 0 && elapsed - r.t <= 0.72) {
+          hasActiveRipple = true;
+        }
+      }
+      gl.uniform3fv(uRipples, rippleUniformArray);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      return hasActiveRipple;
+    };
+
+    const render = () => {
+      const elapsed = (performance.now() - startTimeRef.current) / 1000;
+      const keepGoing = drawFrame(elapsed);
+      if (keepGoing) {
+        rafId = requestAnimationFrame(render);
+      } else {
+        rafId = 0;
+      }
+    };
+
+    const wake = () => {
+      if (!rafId) {
+        rafId = requestAnimationFrame(render);
+      }
+    };
+    wakeRenderRef.current = wake;
+
     const resize = () => {
       const rect = host.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = Math.max(rect.width, 1);
       height = Math.max(rect.height, 1);
+      cachedRadius = parseFloat(getComputedStyle(host).borderTopLeftRadius) || borderRadius;
       const targetW = Math.round(width * dpr);
       const targetH = Math.round(height * dpr);
       if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -238,40 +283,17 @@ export function RippleButtonShader({
         canvas.height = targetH;
       }
       gl.viewport(0, 0, canvas.width, canvas.height);
+      // Draw 1 crisp static frame immediately on mount/resize (0% idle GPU)
+      drawFrame((performance.now() - startTimeRef.current) / 1000);
     };
 
     resize();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
     ro?.observe(host);
 
-    const rippleUniformArray = new Float32Array(12);
-    let rafId = 0;
-
-    const render = () => {
-      const elapsed = (performance.now() - startTimeRef.current) / 1000;
-      const computedRadius = parseFloat(getComputedStyle(host).borderTopLeftRadius) || borderRadius;
-
-      gl.uniform2f(uSize, width, height);
-      gl.uniform2f(uResolution, canvas.width, canvas.height);
-      gl.uniform1f(uRadius, computedRadius);
-      gl.uniform1f(uTime, elapsed);
-
-      for (let i = 0; i < 4; i += 1) {
-        const r = ripplesRef.current[i];
-        rippleUniformArray[i * 3] = r.x;
-        rippleUniformArray[i * 3 + 1] = r.y;
-        rippleUniformArray[i * 3 + 2] = r.t;
-      }
-      gl.uniform3fv(uRipples, rippleUniformArray);
-
-      gl.drawArrays(gl.TRIANGLES, 0, 6);
-      rafId = requestAnimationFrame(render);
-    };
-
-    rafId = requestAnimationFrame(render);
-
     return () => {
-      cancelAnimationFrame(rafId);
+      wakeRenderRef.current = null;
+      if (rafId) cancelAnimationFrame(rafId);
       ro?.disconnect();
       gl.deleteBuffer(posBuffer);
       gl.deleteShader(vs);
