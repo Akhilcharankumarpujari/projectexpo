@@ -171,10 +171,14 @@ router.post('/register', registerLimiter, (req, res, next) => {
         paymentStatus: 'Pending',
       });
 
-      // Fire-and-forget confirmation emails to all team members (never fails registration)
-      sendRegistrationEmails(registration).catch((emailErr) => {
+      // Confirmation emails to all team members (never fails registration).
+      // On Vercel serverless, await dispatch so the function doesn't freeze mid-request.
+      const emailPromise = sendRegistrationEmails(registration).catch((emailErr) => {
         console.error('Unexpected email dispatch error:', emailErr.message);
       });
+      if (process.env.VERCEL) {
+        await emailPromise;
+      }
 
       return res.status(201).json({
         success: true,
