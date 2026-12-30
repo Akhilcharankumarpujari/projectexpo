@@ -405,7 +405,7 @@ export function LandingPage() {
               ))}
             </div>
 
-            <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-navy/80 sm:text-sm">
+            <p className="text-balance text-[11px] font-extrabold uppercase leading-snug tracking-[0.12em] text-navy/80 [word-spacing:0.18em] sm:text-sm sm:tracking-[0.16em] sm:[word-spacing:0.22em]">
               Raghu Engineering College Presents
             </p>
 
