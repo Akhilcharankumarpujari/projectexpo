@@ -42,8 +42,8 @@
 
 /* Subtle edge fade masks for gallery */
 .marquee-mask {
-  mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
-  -webkit-mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
+  mask-image: linear-gradient(to right, transparent, black 2%, black 98%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 2%, black 98%, transparent);
 }
 
 /* =========================================================
@@ -226,4 +226,164 @@
 
 .form-input-error {
   @apply border-red-400 bg-red-50/20 focus:border-red-500 focus:ring-red-100;
+}
+
+/* =========================================================
+ * Magic UI Typing Animation Cursor
+ * ========================================================= */
+@keyframes blink-cursor {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-blink-cursor {
+  animation: blink-cursor 0.9s step-end infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-blink-cursor {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* =========================================================
+ * Magic UI TextAnimate (blurIn / blurInUp)
+ * ========================================================= */
+@keyframes text-animate-blur-in {
+  0% {
+    opacity: 0;
+    filter: blur(10px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes text-animate-blur-in-up {
+  0% {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+.animate-blur-in {
+  opacity: 0;
+  animation: text-animate-blur-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity, filter;
+}
+
+.animate-blur-in-up {
+  display: inline-block;
+  opacity: 0;
+  animation: text-animate-blur-in-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity, filter, transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-blur-in,
+  .animate-blur-in-up {
+    animation: none;
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+/* =========================================================
+ * Hero Lower Content Soft Fade-In (after tagline completes)
+ * ========================================================= */
+@keyframes hero-fade-in {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-hero-fade-in {
+  opacity: 0;
+  animation: hero-fade-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity, transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hero-fade-in {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* =========================================================
+ * Magic UI ShineBorder
+ * ========================================================= */
+@keyframes shine-border {
+  0% {
+    background-position: 0% 0%;
+  }
+  50% {
+    background-position: 100% 100%;
+  }
+  100% {
+    background-position: 0% 0%;
+  }
+}
+
+.animate-shine-border {
+  animation: shine-border var(--shine-duration, 10s) infinite linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-shine-border {
+    animation: none;
+  }
+}
+
+/* =========================================================
+ * Magic UI Marquee (opposite-direction domain tracks)
+ * ========================================================= */
+@keyframes magic-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(-100% - var(--gap, 1rem)));
+  }
+}
+
+.animate-magic-marquee {
+  animation: magic-marquee var(--duration, 30s) linear infinite;
+}
+
+.animate-magic-marquee-reverse {
+  animation: magic-marquee var(--duration, 30s) linear infinite reverse;
+}
+
+.magic-marquee-group:hover .animate-magic-marquee,
+.magic-marquee-group:hover .animate-magic-marquee-reverse {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-magic-marquee,
+  .animate-magic-marquee-reverse {
+    animation: none;
+  }
 }
