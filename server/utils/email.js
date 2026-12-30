@@ -45,15 +45,7 @@ export const collectTeamRecipients = (registration) => {
   return recipients;
 };
 
-const buildEmailContent = (registration, recipient) => {
-  const teamName = escapeHtml(registration.teamName);
-  const recipientName = escapeHtml(recipient.name);
-  const utr = escapeHtml(registration.transactionId);
-  const amount = escapeHtml(registration.amountPaid);
-  const totalMembers = escapeHtml(registration.totalMembers);
-  const submittedAt = escapeHtml(formatIST(registration.createdAt));
-  const contactEmail = escapeHtml(process.env.CONTACT_EMAIL || 'akhilcharankumarpujari@gmail.com');
-
+const buildRosterData = (registration) => {
   const rosterRows = [
     {
       name: registration.teamLead?.name || '—',
@@ -70,85 +62,113 @@ const buildEmailContent = (registration, recipient) => {
   ];
 
   const rosterHtml = rosterRows
-    .map(
-      (row) => `
+    .map((row, idx) => {
+      const borderStyle = idx === rosterRows.length - 1 ? '' : 'border-bottom:1px solid #e2e8f0;';
+      return `
         <tr>
-          <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;font-weight:600;color:#0b2253;">${escapeHtml(row.name)}</td>
-          <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;color:#475569;font-size:13px;">${escapeHtml(row.role)}</td>
-          <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;color:#475569;font-size:13px;">${escapeHtml(row.college)}</td>
-        </tr>`
-    )
+          <td width="42%" style="padding:12px 14px;${borderStyle}font-weight:600;font-size:14px;color:#0b2253;word-break:break-word;">${escapeHtml(row.name)}</td>
+          <td width="26%" style="padding:12px 10px;${borderStyle}color:#475569;font-size:13px;">${escapeHtml(row.role)}</td>
+          <td width="32%" style="padding:12px 14px;${borderStyle}color:#475569;font-size:13px;word-break:break-word;">${escapeHtml(row.college)}</td>
+        </tr>`;
+    })
     .join('');
 
   const rosterText = rosterRows
     .map((r) => `- ${r.name} (${r.role}, ${r.college})`)
     .join('\n');
 
-  const subject = `Registration Confirmed – Mega Project Expo 2.0 | Team ${registration.teamName}`;
+  return { rosterHtml, rosterText };
+};
 
-  const htmlContent = `<!doctype html>
-<html>
-  <body style="margin:0;padding:0;background:#f8fafc;font-family:Arial,Helvetica,sans-serif;color:#1e293b;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:24px 12px;background:#f8fafc;">
+const renderEmailShell = ({
+  headerSubtitle,
+  recipientName,
+  introHtml,
+  teamName,
+  utr,
+  amountLabel,
+  amount,
+  totalMembers,
+  timeLabel,
+  timeValue,
+  badgeStyle,
+  badgeLabel,
+  rosterHtml,
+  footerNoteHtml,
+}) => `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-apple-disable-message-reformatting" />
+    <style>
+      @media only screen and (max-width: 600px) {
+        .outer-pad { padding: 8px 4px !important; }
+        .card-shell { width: 100% !important; max-width: 100% !important; border-radius: 12px !important; }
+        .header-pad { padding: 24px 16px !important; }
+        .card-body { padding: 22px 14px !important; }
+        .detail-cell { padding: 13px 14px !important; font-size: 13px !important; }
+        .detail-val { padding: 13px 14px !important; font-size: 14px !important; }
+      }
+    </style>
+  </head>
+  <body style="margin:0;padding:0;width:100%;background:#f8fafc;font-family:Arial,Helvetica,sans-serif;color:#1e293b;-webkit-text-size-adjust:100%;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background:#f8fafc;">
       <tr>
-        <td align="center">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
+        <td align="center" class="outer-pad" style="padding:16px 8px;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="card-shell" style="width:100%;max-width:640px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;border-collapse:separate;border-spacing:0;">
             <tr>
-              <td style="background:#0b2253;padding:28px 24px;text-align:center;">
+              <td class="header-pad" style="background:#0b2253;padding:28px 20px;text-align:center;">
                 <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#fbbf24;">Raghu Engineering College • SCOPE IoT</p>
-                <h1 style="margin:0;font-size:24px;line-height:1.2;color:#ffffff;">MEGA PROJECT EXPO 2.0</h1>
-                <p style="margin:8px 0 0;font-size:13px;color:#cbd5e1;">23rd February 2027 • Registration Received</p>
+                <h1 style="margin:0;font-size:24px;line-height:1.25;color:#ffffff;">MEGA PROJECT EXPO 2.0</h1>
+                <p style="margin:8px 0 0;font-size:13px;color:#cbd5e1;">${headerSubtitle}</p>
               </td>
             </tr>
             <tr>
-              <td style="padding:28px 24px;">
-                <p style="margin:0 0 12px;font-size:15px;">Hi <strong>${recipientName}</strong>,</p>
-                <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#334155;">
-                  You have successfully registered for <strong>Mega Project Expo 2.0</strong> as part of team <strong>${teamName}</strong>. Our organizing team is now verifying your payment screenshot and UTR number.
-                </p>
+              <td class="card-body" style="padding:26px 20px;">
+                <p style="margin:0 0 12px;font-size:16px;color:#0f172a;">Hi <strong>${recipientName}</strong>,</p>
+                <p style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#334155;">${introHtml}</p>
 
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:22px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;margin-bottom:24px;border-collapse:separate;border-spacing:0;overflow:hidden;">
                   <tr>
-                    <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Team Name</td>
-                    <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:14px;font-weight:700;color:#0b2253;text-align:right;">${teamName}</td>
+                    <td class="detail-cell" style="padding:13px 16px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Team Name</td>
+                    <td class="detail-val" style="padding:13px 16px;border-bottom:1px solid #e2e8f0;font-size:14px;font-weight:700;color:#0b2253;text-align:right;word-break:break-word;">${teamName}</td>
                   </tr>
                   <tr>
-                    <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">UTR Number</td>
-                    <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:14px;font-weight:700;color:#0b2253;font-family:monospace;text-align:right;">${utr}</td>
+                    <td class="detail-cell" style="padding:13px 16px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">UTR Number</td>
+                    <td class="detail-val" style="padding:13px 16px;border-bottom:1px solid #e2e8f0;font-size:14px;font-weight:700;color:#0b2253;font-family:monospace;text-align:right;">${utr}</td>
                   </tr>
                   <tr>
-                    <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Amount Paid</td>
-                    <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:14px;font-weight:700;color:#0b2253;text-align:right;">&#8377;${amount} (${totalMembers} member${Number(registration.totalMembers) === 1 ? '' : 's'})</td>
+                    <td class="detail-cell" style="padding:13px 16px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">${amountLabel}</td>
+                    <td class="detail-val" style="padding:13px 16px;border-bottom:1px solid #e2e8f0;font-size:14px;font-weight:700;color:#0b2253;text-align:right;">&#8377;${amount} (${totalMembers} member${Number(totalMembers) === 1 ? '' : 's'})</td>
                   </tr>
                   <tr>
-                    <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Submitted At (IST)</td>
-                    <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#334155;text-align:right;">${submittedAt}</td>
+                    <td class="detail-cell" style="padding:13px 16px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">${timeLabel}</td>
+                    <td class="detail-val" style="padding:13px 16px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#334155;text-align:right;">${timeValue}</td>
                   </tr>
                   <tr>
-                    <td style="padding:12px 16px;font-size:13px;color:#64748b;">Payment Status</td>
-                    <td style="padding:12px 16px;text-align:right;">
-                      <span style="display:inline-block;padding:4px 10px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:12px;font-weight:700;">Pending Verification</span>
+                    <td class="detail-cell" style="padding:14px 16px;font-size:13px;color:#64748b;">Payment Status</td>
+                    <td class="detail-val" style="padding:14px 16px;text-align:right;">
+                      <span style="display:inline-block;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;${badgeStyle}">${badgeLabel}</span>
                     </td>
                   </tr>
                 </table>
 
-                <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#64748b;">Team Roster</p>
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;border-collapse:separate;">
+                <p style="margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#64748b;">Team Roster</p>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;border-collapse:separate;border-spacing:0;table-layout:fixed;">
                   <tr style="background:#f1f5f9;">
-                    <th align="left" style="padding:9px 12px;font-size:11px;text-transform:uppercase;color:#64748b;">Name</th>
-                    <th align="left" style="padding:9px 12px;font-size:11px;text-transform:uppercase;color:#64748b;">Role</th>
-                    <th align="left" style="padding:9px 12px;font-size:11px;text-transform:uppercase;color:#64748b;">College</th>
+                    <th width="42%" align="left" style="padding:11px 14px;border-bottom:1px solid #e2e8f0;font-size:11px;letter-spacing:0.5px;text-transform:uppercase;color:#64748b;">Name</th>
+                    <th width="26%" align="left" style="padding:11px 10px;border-bottom:1px solid #e2e8f0;font-size:11px;letter-spacing:0.5px;text-transform:uppercase;color:#64748b;">Role</th>
+                    <th width="32%" align="left" style="padding:11px 14px;border-bottom:1px solid #e2e8f0;font-size:11px;letter-spacing:0.5px;text-transform:uppercase;color:#64748b;">College</th>
                   </tr>
                   ${rosterHtml}
                 </table>
 
-                <p style="margin:22px 0 0;font-size:13px;line-height:1.6;color:#475569;">
-                  Please save your <strong>UTR number (${utr})</strong> for reference. If you have any questions, contact us at <a href="mailto:${contactEmail}" style="color:#0b2253;font-weight:600;">${contactEmail}</a>.
-                </p>
+                <p style="margin:22px 0 0;font-size:13px;line-height:1.65;color:#475569;">${footerNoteHtml}</p>
               </td>
             </tr>
             <tr>
-              <td style="background:#f1f5f9;padding:16px 24px;text-align:center;font-size:12px;color:#64748b;">
+              <td style="background:#f1f5f9;padding:16px 20px;text-align:center;font-size:12px;color:#64748b;">
                 Raghu Engineering College • Mega Project Expo 2.0
               </td>
             </tr>
@@ -158,6 +178,36 @@ const buildEmailContent = (registration, recipient) => {
     </table>
   </body>
 </html>`;
+
+const buildEmailContent = (registration, recipient) => {
+  const teamName = escapeHtml(registration.teamName);
+  const recipientName = escapeHtml(recipient.name);
+  const utr = escapeHtml(registration.transactionId);
+  const amount = escapeHtml(registration.amountPaid);
+  const totalMembers = escapeHtml(registration.totalMembers);
+  const submittedAt = escapeHtml(formatIST(registration.createdAt));
+  const contactEmailRaw = process.env.CONTACT_EMAIL || 'akhilcharankumarpujari@gmail.com';
+  const contactEmail = escapeHtml(contactEmailRaw);
+  const { rosterHtml, rosterText } = buildRosterData(registration);
+
+  const subject = `Registration Confirmed – Mega Project Expo 2.0 | Team ${registration.teamName}`;
+
+  const htmlContent = renderEmailShell({
+    headerSubtitle: '23rd February 2027 • Registration Received',
+    recipientName,
+    introHtml: `You have successfully registered for <strong>Mega Project Expo 2.0</strong> as part of team <strong>${teamName}</strong>. Our organizing team is now verifying your payment screenshot and UTR number.`,
+    teamName,
+    utr,
+    amountLabel: 'Amount Paid',
+    amount,
+    totalMembers,
+    timeLabel: 'Submitted At (IST)',
+    timeValue: submittedAt,
+    badgeStyle: 'background:#fef3c7;color:#92400e;',
+    badgeLabel: 'Pending Verification',
+    rosterHtml,
+    footerNoteHtml: `Please save your <strong>UTR number (${utr})</strong> for reference. If you have any questions, contact us at <a href="mailto:${contactEmail}" style="color:#0b2253;font-weight:600;">${contactEmail}</a>.`,
+  });
 
   const textContent = [
     `Hi ${recipient.name},`,
@@ -176,7 +226,7 @@ const buildEmailContent = (registration, recipient) => {
     rosterText,
     '',
     `Please keep your UTR number (${registration.transactionId}) for reference.`,
-    `Questions? Contact ${process.env.CONTACT_EMAIL || 'akhilcharankumarpujari@gmail.com'}`,
+    `Questions? Contact ${contactEmailRaw}`,
   ].join('\n');
 
   return { subject, htmlContent, textContent };
@@ -253,127 +303,38 @@ const buildStatusEmailContent = (registration, recipient, paymentStatus) => {
   const updatedAt = escapeHtml(formatIST(Date.now()));
   const contactEmailRaw = process.env.CONTACT_EMAIL || 'akhilcharankumarpujari@gmail.com';
   const contactEmail = escapeHtml(contactEmailRaw);
-
-  const rosterRows = [
-    {
-      name: registration.teamLead?.name || '—',
-      role: 'Team Lead',
-      college: registration.teamLead?.collegeName || '—',
-    },
-    ...(Array.isArray(registration.teammates)
-      ? registration.teammates.map((m, i) => ({
-          name: m?.name || '—',
-          role: `Member ${i + 2}`,
-          college: m?.collegeName || '—',
-        }))
-      : []),
-  ];
-
-  const rosterHtml = rosterRows
-    .map(
-      (row) => `
-        <tr>
-          <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;font-weight:600;color:#0b2253;">${escapeHtml(row.name)}</td>
-          <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;color:#475569;font-size:13px;">${escapeHtml(row.role)}</td>
-          <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;color:#475569;font-size:13px;">${escapeHtml(row.college)}</td>
-        </tr>`
-    )
-    .join('');
-
-  const rosterText = rosterRows
-    .map((r) => `- ${r.name} (${r.role}, ${r.college})`)
-    .join('\n');
+  const { rosterHtml, rosterText } = buildRosterData(registration);
 
   const subject = isVerified
     ? `Payment Verified – Mega Project Expo 2.0 | Team ${registration.teamName}`
     : `Payment Verification Issue – Mega Project Expo 2.0 | Team ${registration.teamName}`;
 
-  const headerSubtitle = isVerified
-    ? '23rd February 2027 • Seat Confirmed'
-    : '23rd February 2027 • Action Required';
-
-  const introText = isVerified
-    ? `Great news! The payment for team <strong>${teamName}</strong> has been <strong>verified</strong>. Your team's spot for <strong>Mega Project Expo 2.0</strong> on <strong>23rd February 2027</strong> is now confirmed.`
-    : `We could not verify the payment screenshot / UTR submitted for team <strong>${teamName}</strong>, so your registration status has been marked as <strong>Rejected</strong>.`;
-
-  const badgeStyle = isVerified
-    ? 'background:#dcfce7;color:#166534;'
-    : 'background:#fee2e2;color:#991b1b;';
-
   const badgeLabel = isVerified ? 'Payment Verified' : 'Payment Rejected';
 
-  const footerNote = isVerified
-    ? `Please keep this email and your <strong>UTR number (${utr})</strong> handy for event-day check-in. Questions? Contact us at <a href="mailto:${contactEmail}" style="color:#0b2253;font-weight:600;">${contactEmail}</a>.`
-    : `Please <strong>do not pay again before checking with us</strong>. Reply or email <a href="mailto:${contactEmail}" style="color:#0b2253;font-weight:600;">${contactEmail}</a> with your team name (<strong>${teamName}</strong>), UTR (<strong>${utr}</strong>), and payment proof so we can resolve this quickly.`;
-
-  const htmlContent = `<!doctype html>
-<html>
-  <body style="margin:0;padding:0;background:#f8fafc;font-family:Arial,Helvetica,sans-serif;color:#1e293b;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:24px 12px;background:#f8fafc;">
-      <tr>
-        <td align="center">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
-            <tr>
-              <td style="background:#0b2253;padding:28px 24px;text-align:center;">
-                <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#fbbf24;">Raghu Engineering College • SCOPE IoT</p>
-                <h1 style="margin:0;font-size:24px;line-height:1.2;color:#ffffff;">MEGA PROJECT EXPO 2.0</h1>
-                <p style="margin:8px 0 0;font-size:13px;color:#cbd5e1;">${headerSubtitle}</p>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:28px 24px;">
-                <p style="margin:0 0 12px;font-size:15px;">Hi <strong>${recipientName}</strong>,</p>
-                <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#334155;">${introText}</p>
-
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:22px;">
-                  <tr>
-                    <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Team Name</td>
-                    <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:14px;font-weight:700;color:#0b2253;text-align:right;">${teamName}</td>
-                  </tr>
-                  <tr>
-                    <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">UTR Number</td>
-                    <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:14px;font-weight:700;color:#0b2253;font-family:monospace;text-align:right;">${utr}</td>
-                  </tr>
-                  <tr>
-                    <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Amount</td>
-                    <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:14px;font-weight:700;color:#0b2253;text-align:right;">&#8377;${amount} (${totalMembers} member${Number(registration.totalMembers) === 1 ? '' : 's'})</td>
-                  </tr>
-                  <tr>
-                    <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Updated At (IST)</td>
-                    <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#334155;text-align:right;">${updatedAt}</td>
-                  </tr>
-                  <tr>
-                    <td style="padding:12px 16px;font-size:13px;color:#64748b;">Payment Status</td>
-                    <td style="padding:12px 16px;text-align:right;">
-                      <span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;${badgeStyle}">${badgeLabel}</span>
-                    </td>
-                  </tr>
-                </table>
-
-                <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#64748b;">Team Roster</p>
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;border-collapse:separate;">
-                  <tr style="background:#f1f5f9;">
-                    <th align="left" style="padding:9px 12px;font-size:11px;text-transform:uppercase;color:#64748b;">Name</th>
-                    <th align="left" style="padding:9px 12px;font-size:11px;text-transform:uppercase;color:#64748b;">Role</th>
-                    <th align="left" style="padding:9px 12px;font-size:11px;text-transform:uppercase;color:#64748b;">College</th>
-                  </tr>
-                  ${rosterHtml}
-                </table>
-
-                <p style="margin:22px 0 0;font-size:13px;line-height:1.6;color:#475569;">${footerNote}</p>
-              </td>
-            </tr>
-            <tr>
-              <td style="background:#f1f5f9;padding:16px 24px;text-align:center;font-size:12px;color:#64748b;">
-                Raghu Engineering College • Mega Project Expo 2.0
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>`;
+  const htmlContent = renderEmailShell({
+    headerSubtitle: isVerified
+      ? '23rd February 2027 • Seat Confirmed'
+      : '23rd February 2027 • Action Required',
+    recipientName,
+    introHtml: isVerified
+      ? `Great news! The payment for team <strong>${teamName}</strong> has been <strong>verified</strong>. Your team's spot for <strong>Mega Project Expo 2.0</strong> on <strong>23rd February 2027</strong> is now confirmed.`
+      : `We could not verify the payment screenshot / UTR submitted for team <strong>${teamName}</strong>, so your registration status has been marked as <strong>Rejected</strong>.`,
+    teamName,
+    utr,
+    amountLabel: 'Amount',
+    amount,
+    totalMembers,
+    timeLabel: 'Updated At (IST)',
+    timeValue: updatedAt,
+    badgeStyle: isVerified
+      ? 'background:#dcfce7;color:#166534;'
+      : 'background:#fee2e2;color:#991b1b;',
+    badgeLabel,
+    rosterHtml,
+    footerNoteHtml: isVerified
+      ? `Please keep this email and your <strong>UTR number (${utr})</strong> handy for event-day check-in. Questions? Contact us at <a href="mailto:${contactEmail}" style="color:#0b2253;font-weight:600;">${contactEmail}</a>.`
+      : `Please <strong>do not pay again before checking with us</strong>. Reply or email <a href="mailto:${contactEmail}" style="color:#0b2253;font-weight:600;">${contactEmail}</a> with your team name (<strong>${teamName}</strong>), UTR (<strong>${utr}</strong>), and payment proof so we can resolve this quickly.`,
+  });
 
   const textContent = [
     `Hi ${recipient.name},`,
