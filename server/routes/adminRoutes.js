@@ -4,6 +4,7 @@ import rateLimit from 'express-rate-limit';
 import Registration from '../models/Registration.js';
 import { adminAuth } from '../middleware/adminAuth.js';
 import { buildRegistrationsWorkbook } from '../utils/excelExport.js';
+import { sendStatusUpdateEmails } from '../utils/email.js';
 
 const router = express.Router();
 
@@ -158,14 +159,30 @@ router.patch('/registrations/:id/status', adminAuth, async (req, res, next) => {
       });
     }
 
+    const existing = await Registration.findById(id).select('paymentStatus').lean();
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Registration not found.' });
+    }
+
     const updated = await Registration.findByIdAndUpdate(
       id,
       { paymentStatus },
       { new: true, runValidators: true }
     ).lean();
 
-    if (!updated) {
-      return res.status(404).json({ success: false, message: 'Registration not found.' });
+    const shouldNotify =
+      existing.paymentStatus !== paymentStatus &&
+      (paymentStatus === 'Verified' || paymentStatus === 'Rejected');
+
+    let emailNotification = null;
+    if (shouldNotify) {
+      const emailPromise = sendStatusUpdateEmails(updated, paymentStatus).catch((emailErr) => {
+        console.error('Unexpected status email dispatch error:', emailErr.message);
+        return { skipped: false, sent: 0, failed: -1 };
+      });
+      if (process.env.VERCEL) {
+        emailNotification = await emailPromise;
+      }
     }
 
     const stats = await computeStats();
@@ -175,6 +192,7 @@ router.patch('/registrations/:id/status', adminAuth, async (req, res, next) => {
       message: `Team marked as ${paymentStatus}.`,
       registration: updated,
       stats,
+      emailNotification,
     });
   } catch (err) {
     return next(err);
