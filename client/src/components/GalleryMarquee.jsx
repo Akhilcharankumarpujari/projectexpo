@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pause, Play, X, Expand } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X, Expand } from 'lucide-react';
 import { EXPO_PHOTOS } from '../data/expoPhotos';
+import { Marquee } from './ui/marquee';
 
 function PhotoCard({ photo, onClick }) {
   return (
@@ -33,11 +34,9 @@ function PhotoCard({ photo, onClick }) {
 }
 
 export function GalleryMarquee() {
-  const [userPaused, setUserPaused] = useState(false);
-  const [hoverPaused, setHoverPaused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(null);
 
-  const isPaused = userPaused || hoverPaused || activeIndex !== null;
+  const isPaused = activeIndex !== null;
 
   const openLightbox = (index) => setActiveIndex(index);
   const closeLightbox = useCallback(() => setActiveIndex(null), []);
@@ -73,67 +72,29 @@ export function GalleryMarquee() {
 
   return (
     <div>
-      <div className="mb-4 flex flex-col items-center gap-3 text-center sm:mb-6 sm:flex-row sm:justify-between sm:text-left">
-        <p className="text-sm text-slate-500">
-          Hover or tap any photo to pause • Click to open full gallery view
+      <div className="mb-3 text-center sm:mb-4">
+        <p className="text-xs font-medium text-slate-500 sm:text-sm">
+          Hover or tap any track to pause
         </p>
-        <button
-          type="button"
-          onClick={() => setUserPaused((prev) => !prev)}
-          className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-navy shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-navy/30 hover:bg-slate-50"
-          aria-pressed={userPaused}
-        >
-          {userPaused ? (
-            <>
-              <Play className="h-3.5 w-3.5 fill-navy" />
-              Play Gallery
-            </>
-          ) : (
-            <>
-              <Pause className="h-3.5 w-3.5 fill-navy" />
-              Pause Gallery
-            </>
-          )}
-        </button>
       </div>
 
-      {/* Seamless left-to-right marquee with edge fade masks */}
-      <div
-        className="marquee-mask relative overflow-hidden py-3"
-        onMouseEnter={() => setHoverPaused(true)}
-        onMouseLeave={() => setHoverPaused(false)}
-        onTouchStart={() => setHoverPaused(true)}
-        onTouchEnd={() => setHoverPaused(false)}
-        onTouchCancel={() => setHoverPaused(false)}
-      >
-        <div
-          className="expo-marquee-track"
-          style={{
-            animationPlayState: isPaused ? 'paused' : 'running',
-          }}
+      {/* Seamless touch-draggable marquee matching Explore Domains */}
+      <div className="marquee-mask relative -mx-4 overflow-hidden py-2 sm:mx-0">
+        <Marquee
+          pauseOnHover
+          paused={isPaused}
+          repeat={2}
+          duration={34}
+          className="[--gap:1.25rem]"
         >
-          {/* Set A */}
-          <div className="flex shrink-0 items-stretch gap-5 pr-5">
-            {EXPO_PHOTOS.map((photo, idx) => (
-              <PhotoCard
-                key={`set-a-${photo.id}`}
-                photo={photo}
-                onClick={() => openLightbox(idx)}
-              />
-            ))}
-          </div>
-
-          {/* Set B (exact duplicate for zero-jump -50% -> 0% LTR loop) */}
-          <div className="flex shrink-0 items-stretch gap-5 pr-5" aria-hidden="true">
-            {EXPO_PHOTOS.map((photo, idx) => (
-              <PhotoCard
-                key={`set-b-${photo.id}`}
-                photo={photo}
-                onClick={() => openLightbox(idx)}
-              />
-            ))}
-          </div>
-        </div>
+          {EXPO_PHOTOS.map((photo, idx) => (
+            <PhotoCard
+              key={photo.id}
+              photo={photo}
+              onClick={() => openLightbox(idx)}
+            />
+          ))}
+        </Marquee>
       </div>
 
       {/* Keyboard-accessible Lightbox Modal */}
