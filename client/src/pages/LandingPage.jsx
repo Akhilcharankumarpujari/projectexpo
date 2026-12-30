@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -28,7 +28,18 @@ import { ExpoTitle } from '../components/BrandMark';
 import { CountdownTimer } from '../components/CountdownTimer';
 import { GalleryMarquee } from '../components/GalleryMarquee';
 import { Footer } from '../components/Footer';
-import { useScrollReveal, useCountUp } from '../hooks/useReveal';
+import { TypingAnimation } from '../components/ui/typing-animation';
+import {
+  ScrollVelocityContainer,
+  ScrollVelocityRow,
+} from '../components/ui/scroll-based-velocity';
+import { RippleButtonShader, NAVY_BUTTON_SHADER } from '../components/ui/ripple-button-shader';
+import { useScrollReveal } from '../hooks/useReveal';
+import { NumberTicker } from '../components/ui/number-ticker';
+import { Highlighter } from '../components/ui/highlighter';
+import { ShineBorder } from '../components/ui/shine-border';
+import { Marquee } from '../components/ui/marquee';
+import { DiaTextReveal } from '../components/ui/dia-text-reveal';
 import {
   EVENT_DATE_DISPLAY,
   ORIGINAL_FEE,
@@ -69,6 +80,7 @@ const FEATURES = [
     description:
       'Top-performing teams across hardware and software tracks compete for exciting cash awards, trophies, and winner citations.',
     accent: 'bg-gold-soft text-gold-dark',
+    shine: true,
   },
   {
     icon: UserCheck,
@@ -184,27 +196,37 @@ const REQUIREMENTS = [
   },
 ];
 
-function ImpactStats() {
+function ImpactStats({ tickerDelay = 0 }) {
   const [ref, inView] = useScrollReveal({ threshold: 0.2 });
-  const teams = useCountUp(75, inView, 1100);
-  const students = useCountUp(250, inView, 1300);
-  const prizePool = useCountUp(20000, inView, 1400);
+  const [introReady, setIntroReady] = useState(tickerDelay <= 0);
+
+  useEffect(() => {
+    if (introReady) return undefined;
+    const timer = setTimeout(() => setIntroReady(true), tickerDelay * 1000);
+    return () => clearTimeout(timer);
+  }, [introReady, tickerDelay]);
 
   const stats = [
     {
-      value: `${teams}`,
+      value: 75,
+      prefix: '',
+      suffix: '',
       label: 'Teams Participated',
       sublabel: 'In Mega Project Expo 1.0',
       icon: Users,
     },
     {
-      value: `${students}+`,
+      value: 250,
+      prefix: '',
+      suffix: '+',
       label: 'Student Innovators',
       sublabel: 'Across engineering disciplines',
       icon: Sparkles,
     },
     {
-      value: `₹${prizePool.toLocaleString('en-IN')}`,
+      value: 20000,
+      prefix: '₹',
+      suffix: '',
       label: 'Total Prize Pool',
       sublabel: 'Cash awards & winner trophies',
       icon: Trophy,
@@ -214,34 +236,44 @@ function ImpactStats() {
   return (
     <section
       ref={ref}
-      className={`reveal relative z-10 mx-auto -mt-10 max-w-5xl px-4 sm:px-6 ${
+      className={`reveal relative z-10 mx-auto -mt-10 max-w-5xl px-3 sm:px-6 ${
         inView ? 'is-visible' : ''
       }`}
     >
-      <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-card sm:p-8">
-        <div className="mb-5 flex items-center justify-center gap-2 text-center">
+      <div className="rounded-3xl border border-slate-200 bg-white px-2.5 py-5 shadow-card sm:p-8">
+        <div className="mb-4 flex items-center justify-center gap-2 text-center sm:mb-6">
           <span className="h-px w-8 bg-slate-200" />
-          <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">
+          <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
             Project Expo 1.0 Impact
           </span>
           <span className="h-px w-8 bg-slate-200" />
         </div>
-        <div className="grid grid-cols-1 gap-0 divide-y divide-slate-100 sm:grid-cols-3 sm:gap-6 sm:divide-x sm:divide-y-0">
-          {stats.map((stat) => {
+        <div className="grid grid-cols-3 divide-x divide-slate-100">
+          {stats.map((stat, idx) => {
             const Icon = stat.icon;
             return (
               <div
                 key={stat.label}
-                className="flex flex-col items-center py-4 text-center first:pt-0 last:pb-0 sm:px-4 sm:py-0"
+                className="flex min-w-0 flex-col items-center px-2 py-1 text-center sm:px-5 sm:py-0"
               >
-                <div className="mb-2.5 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-navy-soft text-navy">
-                  <Icon className="h-5 w-5" />
+                <div className="mb-2 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-navy-soft text-navy sm:mb-2.5 sm:h-10 sm:w-10 sm:rounded-xl">
+                  <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
                 </div>
-                <p className="tabular-nums text-3xl font-extrabold tracking-tight text-navy sm:text-4xl">
-                  {stat.value}
+                <p className="whitespace-nowrap text-[19px] font-extrabold leading-tight tracking-tight text-navy min-[400px]:text-2xl sm:text-4xl">
+                  <NumberTicker
+                    value={stat.value}
+                    prefix={stat.prefix}
+                    suffix={stat.suffix}
+                    active={inView && introReady}
+                    delay={idx * 0.12}
+                  />
                 </p>
-                <p className="mt-1 text-sm font-bold text-slate-800">{stat.label}</p>
-                <p className="mt-0.5 text-xs text-slate-500">{stat.sublabel}</p>
+                <p className="mt-1 text-[11px] font-bold leading-snug text-slate-800 sm:text-sm">
+                  {stat.label}
+                </p>
+                <p className="mt-1 text-[10px] leading-snug text-slate-500 sm:text-xs">
+                  {stat.sublabel}
+                </p>
               </div>
             );
           })}
@@ -259,17 +291,20 @@ function FeatureCard({ feature, index }) {
     <div
       ref={ref}
       style={{ transitionDelay: `${(index % 3) * 80}ms` }}
-      className={`reveal group rounded-2xl border border-slate-200 bg-white p-6 shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-[#0B2253]/30 hover:shadow-card-hover ${
+      className={`reveal group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-[#0B2253]/30 hover:shadow-card-hover sm:p-6 ${
         inView ? 'is-visible' : ''
       }`}
     >
-      <div
-        className={`inline-flex h-11 w-11 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-105 ${feature.accent}`}
-      >
-        <Icon className="h-5 w-5" />
+      {<ShineBorder shineColor={['#A07CFE', '#FE8FB5', '#FFBE7B']} style={{ animationDelay: `${index * -1.2}s` }} />}
+      <div className="flex items-center gap-3.5">
+        <div
+          className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-105 ${feature.accent}`}
+        >
+          <Icon className="h-5 w-5" />
+        </div>
+        <h3 className="text-base font-bold leading-snug text-navy">{feature.title}</h3>
       </div>
-      <h3 className="mt-4 text-base font-bold text-navy">{feature.title}</h3>
-      <p className="mt-2 text-sm leading-relaxed text-slate-600">{feature.description}</p>
+      <p className="mt-3 text-sm leading-relaxed text-slate-600">{feature.description}</p>
     </div>
   );
 }
@@ -282,98 +317,157 @@ function RequirementCard({ item, index }) {
     <div
       ref={ref}
       style={{ transitionDelay: `${(index % 3) * 75}ms` }}
-      className={`reveal flex flex-col rounded-2xl border border-slate-200 bg-canvas p-6 transition-all duration-300 hover:-translate-y-1 hover:border-[#0B2253]/30 hover:bg-white hover:shadow-card-hover ${
+      className={`reveal group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-canvas p-5 transition-all duration-300 hover:-translate-y-1 hover:border-[#0B2253]/30 hover:bg-white hover:shadow-card-hover sm:p-6 ${
         inView ? 'is-visible' : ''
       }`}
     >
-      <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white text-navy shadow-sm ring-1 ring-slate-200 transition-transform duration-300 group-hover:scale-105">
-        <Icon className="h-5 w-5" />
+      <ShineBorder
+        shineColor="black"
+        style={{ animationDelay: `${index * -1.3}s` }}
+      />
+      <div className="flex items-center gap-3.5">
+        <div className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-navy shadow-sm ring-1 ring-slate-200 transition-transform duration-300 group-hover:scale-105">
+          <Icon className="h-5 w-5" />
+        </div>
+        <h3 className="text-base font-bold leading-snug text-navy">{item.title}</h3>
       </div>
-      <h3 className="mt-4 text-base font-bold text-navy">{item.title}</h3>
-      <p className="mt-2 text-sm leading-relaxed text-slate-600">{item.description}</p>
+      <p className="mt-3 text-sm leading-relaxed text-slate-600">{item.description}</p>
     </div>
   );
 }
 
+const REGISTER_GOLD_BUTTON_SHADER = `
+vec3 spectrum(float x) {
+  return exp(-pow((x - vec3(.76, .5, .24)) * 3.6, vec3(2)));
+}
+
+vec3 surface(vec2 p) {
+  float y = p.y / size.y;
+  float rim = edge(p);
+  float lens = ring(p, 8., -8.) - ring(p, 8., 8.);
+
+  // Smooth warm gold glass (#F59E0B) — no hard center crease or white rim blowout.
+  float bent = y + lens * .12;
+  vec3 c = mix(vec3(.980, .800, .240), vec3(.890, .570, .040), smoothstep(0., 1., bent));
+  vec3 warmRim = mix(vec3(1., .92, .62), spectrum(clamp(p.x / size.x + lens * .05, 0., 1.)), .35);
+  c += warmRim * exp(-rim * 1.4) * smoothstep(.55, 1., y) * .22;
+  c += warmRim * exp(-rim / 10.) * smoothstep(.5, 1., y) * .08;
+  c += vec3(1., .95, .75) * exp(-abs(rim - 1.2) * 2.0) * (1. - smoothstep(0., .45, y)) * .16;
+
+  // Crisp chromatic ripple wave visible across gold without washing out navy text.
+  vec3 light_wave = vec3(ring(p, 6., 5.), ring(p, 6.), ring(p, 6., -5.));
+  light_wave += .75 * ring(p, 2.) + vec3(.32, .22, .58) * wake(p, 22.);
+  return c + light_wave * mix(.72, .35, label(p));
+}
+`;
+
+// Plays hero entrance animations once per page load (skips on in-app Back/Home navigation).
+let heroIntroPlayed = false;
+
 export function LandingPage() {
+  const [playHeroIntro] = useState(() => !heroIntroPlayed);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeTrackId, setActiveTrackId] = useState('iot');
+
+  useEffect(() => {
+    if (heroIntroPlayed) return undefined;
+    const timer = setTimeout(() => {
+      heroIntroPlayed = true;
+    }, 200);
+    return () => clearTimeout(timer);
+  }, []);
   const [tracksRef, tracksInView] = useScrollReveal({ threshold: 0.15 });
   const [reqCtaRef, reqCtaInView] = useScrollReveal({ threshold: 0.15 });
-  const activeTrack = TRACKS.find((t) => t.id === activeTrackId) || TRACKS[0];
-  const ActiveTrackIcon = activeTrack.icon;
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
-      {/* Sticky Glassmorphic Navbar */}
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:h-[72px] sm:px-6">
-          <a href="#top" className="flex items-center gap-2.5">
-            <img
-              src="/logos/rec-crest.png"
-              alt="REC"
-              className="hidden h-10 w-10 object-contain sm:block"
-            />
-            <ExpoTitle size="compact" className="text-sm sm:text-base" />
-          </a>
-
-          <nav className="hidden items-center gap-7 md:flex" aria-label="Primary navigation">
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className="text-sm font-semibold text-slate-600 transition-colors hover:text-navy"
-              >
-                {link.label}
-              </a>
-            ))}
-            <Link
-              to="/register"
-              className="btn-shimmer btn-cta-glow inline-flex items-center gap-1.5 rounded-xl bg-navy px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-navy-hover"
-            >
-              <span className="relative z-10 inline-flex items-center gap-1.5">
-                Register Now
-                <ArrowRight className="h-4 w-4" />
+      {/* Floating Rounded Pill Navbar */}
+      <header className="pointer-events-none sticky top-0 z-40 px-3 pt-3 sm:px-6 sm:pt-4">
+        <div className="pointer-events-auto relative mx-auto max-w-6xl">
+          <div className="flex h-14 items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white px-3.5 shadow-card sm:h-16 sm:px-5">
+            <a href="#top" className="flex min-w-0 items-center gap-2.5">
+              <img
+                src="/logos/rec-crest.png"
+                alt="Raghu Engineering College"
+                className="h-8 w-8 shrink-0 object-contain sm:h-9 sm:w-9"
+              />
+              <span className="inline-flex items-center gap-1.5 text-sm font-extrabold tracking-tight text-navy sm:hidden">
+                EXPO
+                <span className="rounded bg-gold-soft px-1.5 py-0.5 text-[11px] font-extrabold text-gold-dark ring-1 ring-gold-border/70">
+                  2.0
+                </span>
               </span>
-            </Link>
-          </nav>
+              <span className="hidden sm:inline-flex">
+                <ExpoTitle size="compact" className="text-sm lg:text-base" />
+              </span>
+            </a>
 
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={mobileMenuOpen}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-navy md:hidden"
-          >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
-        </div>
-
-        {/* Mobile Drawer */}
-        {mobileMenuOpen && (
-          <div className="border-t border-slate-200 bg-white px-4 py-4 shadow-lg md:hidden">
-            <div className="flex flex-col gap-1">
+            <nav className="hidden items-center gap-7 md:flex" aria-label="Primary navigation">
               {NAV_LINKS.map((link) => (
                 <a
                   key={link.href}
                   href={link.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-navy"
+                  className="text-sm font-semibold text-slate-600 transition-colors hover:text-navy"
                 >
                   {link.label}
                 </a>
               ))}
               <Link
                 to="/register"
-                onClick={() => setMobileMenuOpen(false)}
-                className="mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-navy px-4 py-3 text-sm font-bold text-white hover:bg-navy-hover"
+                className="btn-shimmer btn-cta-glow inline-flex items-center gap-1.5 rounded-xl bg-navy px-4 py-2 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-navy-hover"
               >
-                Register Now
-                <ArrowRight className="h-4 w-4" />
+                <span className="relative z-10 inline-flex items-center gap-1.5">
+                  Register Now
+                  <ArrowRight className="h-4 w-4" />
+                </span>
               </Link>
+            </nav>
+
+            <div className="flex shrink-0 items-center gap-1.5 md:hidden">
+              <Link
+                to="/register"
+                className="inline-flex items-center gap-1 rounded-xl bg-navy px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-navy-hover"
+              >
+                Register
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+                aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-expanded={mobileMenuOpen}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-navy transition-colors hover:bg-slate-100"
+              >
+                {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              </button>
             </div>
           </div>
-        )}
+
+          {/* Floating Mobile Dropdown anchored right below the menu button */}
+          {mobileMenuOpen && (
+            <div className="animate-scale-in absolute right-0 top-full z-50 mt-2 w-56 origin-top-right rounded-2xl border border-slate-200 bg-white p-2 shadow-xl md:hidden">
+              <div className="flex flex-col gap-0.5">
+                {NAV_LINKS.map((link) => (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-navy"
+                  >
+                    {link.label}
+                  </a>
+                ))}
+                <Link
+                  to="/register"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl bg-navy px-3.5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-navy-hover"
+                >
+                  Register Now
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+          )}
+        </div>
       </header>
 
       <main id="top" className="flex-1">
@@ -405,20 +499,61 @@ export function LandingPage() {
               ))}
             </div>
 
-            <p className="text-balance text-[11px] font-extrabold uppercase leading-snug tracking-[0.12em] text-navy/80 [word-spacing:0.18em] sm:text-sm sm:tracking-[0.16em] sm:[word-spacing:0.22em]">
+            <TypingAnimation
+              as="p"
+              duration={38}
+              delay={120}
+              hideCursorOnComplete
+              skipAnimation={!playHeroIntro}
+              className="text-balance text-[11px] font-extrabold uppercase leading-snug tracking-[0.12em] text-navy/80 [word-spacing:0.18em] sm:text-sm sm:tracking-[0.16em] sm:[word-spacing:0.22em]"
+            >
               Raghu Engineering College Presents
-            </p>
+            </TypingAnimation>
 
             <div className="mt-3">
-              <ExpoTitle size="hero" />
+              <ExpoTitle size="hero" delay={1480} duration={700} skipAnimation={!playHeroIntro} />
             </div>
 
             <p className="mt-3 text-sm font-semibold tracking-[0.14em] text-slate-600 sm:text-base">
-              Innovate • Build • Inspire
+              <span
+                className={playHeroIntro ? 'animate-blur-in-up' : 'inline-block'}
+                style={playHeroIntro ? { animationDelay: '2050ms', animationDuration: '520ms' } : undefined}
+              >
+                Innovate
+              </span>
+              <span
+                aria-hidden="true"
+                className={playHeroIntro ? 'animate-blur-in mx-1.5 inline-block' : 'mx-1.5 inline-block'}
+                style={playHeroIntro ? { animationDelay: '2280ms', animationDuration: '360ms' } : undefined}
+              >
+                •
+              </span>
+              <span
+                className={playHeroIntro ? 'animate-blur-in-up' : 'inline-block'}
+                style={playHeroIntro ? { animationDelay: '2380ms', animationDuration: '520ms' } : undefined}
+              >
+                Build
+              </span>
+              <span
+                aria-hidden="true"
+                className={playHeroIntro ? 'animate-blur-in mx-1.5 inline-block' : 'mx-1.5 inline-block'}
+                style={playHeroIntro ? { animationDelay: '2610ms', animationDuration: '360ms' } : undefined}
+              >
+                •
+              </span>
+              <span
+                className={playHeroIntro ? 'animate-blur-in-up' : 'inline-block'}
+                style={playHeroIntro ? { animationDelay: '2710ms', animationDuration: '520ms' } : undefined}
+              >
+                Inspire
+              </span>
             </p>
 
             {/* Date Pill (matching poster style) */}
-            <div className="mt-4 flex justify-center sm:mt-6">
+            <div
+              className={`${playHeroIntro ? 'animate-hero-fade-in ' : ''}mt-4 flex justify-center sm:mt-6`}
+              style={playHeroIntro ? { animationDelay: '3260ms' } : undefined}
+            >
               <span className="inline-flex items-center gap-3 rounded-full border-2 border-navy bg-white px-5 py-2 text-sm font-extrabold tracking-wide text-navy shadow-sm sm:text-base">
                 <CalendarDays className="h-5 w-5 text-[#6D28D9]" />
                 <span className="h-4 w-px bg-navy/30" />
@@ -427,13 +562,32 @@ export function LandingPage() {
             </div>
 
             {/* Highlighted Early Bird Offer Banner (inspired by event poster) */}
-            <div className="mx-auto mt-5 max-w-lg sm:mt-7">
+            <div
+              className={`${playHeroIntro ? 'animate-hero-fade-in ' : ''}mx-auto mt-5 max-w-lg sm:mt-7`}
+              style={playHeroIntro ? { animationDelay: '3400ms' } : undefined}
+            >
               <div className="relative inline-flex flex-col items-center">
-                {/* Purple Ribbon Top Badge */}
-                <div className="relative z-10 -mb-2.5 inline-flex -rotate-1 items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#5B21B6] via-[#7C3AED] to-[#6D28D9] px-5 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-white shadow-md sm:text-sm">
-                  <Sparkles className="h-3.5 w-3.5 text-gold-soft" />
-                  Early Bird Offer
-                  <Sparkles className="h-3.5 w-3.5 text-gold-soft" />
+                {/* Purple Ribbon Top Badge with single-row ScrollVelocity marquee */}
+                <div className="relative z-10 -mb-2.5 w-[238px] -rotate-1 overflow-hidden rounded-lg bg-gradient-to-r from-[#5B21B6] via-[#7C3AED] to-[#6D28D9] py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-white shadow-md sm:w-[276px] sm:text-sm">
+                  <ScrollVelocityContainer>
+                    <ScrollVelocityRow
+                      baseVelocity={2.2}
+                      direction={1}
+                      repeats={3}
+                      itemClassName="gap-1.5 pr-4"
+                    >
+                      <Sparkles aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-gold-soft" />
+                      <span>Early Bird Offer</span>
+                    </ScrollVelocityRow>
+                  </ScrollVelocityContainer>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 left-0 w-7 bg-gradient-to-r from-[#5B21B6] to-transparent"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[#6D28D9] to-transparent"
+                  />
                 </div>
 
                 {/* Golden Ticket + Struck Normal Price (always side-by-side on mobile) */}
@@ -477,19 +631,34 @@ export function LandingPage() {
             </div>
 
             {/* Live IST Countdown Timer */}
-            <CountdownTimer />
+            <div
+              className={playHeroIntro ? 'animate-hero-fade-in' : undefined}
+              style={playHeroIntro ? { animationDelay: '3540ms' } : undefined}
+            >
+              <CountdownTimer />
+            </div>
 
             {/* Primary CTA */}
-            <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:mt-8 sm:flex-row">
-              <Link
+            <div
+              className={`${playHeroIntro ? 'animate-hero-fade-in ' : ''}mt-6 flex flex-col items-center justify-center gap-3 sm:mt-8 sm:flex-row`}
+              style={playHeroIntro ? { animationDelay: '3680ms' } : undefined}
+            >
+              <RippleButtonShader
+                as={Link}
                 to="/register"
-                className="btn-shimmer btn-cta-glow group inline-flex w-full items-center justify-center gap-2.5 rounded-2xl bg-navy px-8 py-4 text-base font-bold text-white shadow-navy transition-all duration-200 hover:-translate-y-0.5 hover:bg-navy-hover sm:w-auto"
+                navigateDelay={420}
+                shader={NAVY_BUTTON_SHADER}
+                borderRadius={16}
+                className="group inline-flex w-full items-center justify-center rounded-2xl border-0 bg-navy px-8 py-4 text-base font-bold tracking-tight text-white shadow-[0_1px_1px_#0005,0_14px_26px_-12px_#7a4dff99,-26px_12px_24px_-18px_#19d3ff80,26px_12px_24px_-18px_#ff4d8d80] transition-[transform,filter] duration-200 ease-out [text-shadow:0_1px_3px_#000a] hover:[filter:brightness(1.08)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-500 active:opacity-100 motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[.97] sm:w-auto"
               >
-                <span className="relative z-10 inline-flex items-center gap-2.5">
+                <span className="inline-flex items-center gap-2.5">
                   Register Your Team
-                  <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1" />
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="h-5 w-5 motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
+                  />
                 </span>
-              </Link>
+              </RippleButtonShader>
               <a
                 href="#requirements"
                 className="inline-flex w-full items-center justify-center rounded-2xl border border-slate-200 bg-white px-6 py-4 text-sm font-bold text-navy shadow-sm transition-colors hover:border-navy/30 hover:bg-slate-50 sm:w-auto"
@@ -501,7 +670,12 @@ export function LandingPage() {
         </section>
 
         {/* Impact Stats */}
-        <ImpactStats />
+        <div
+          className={`${playHeroIntro ? 'animate-hero-fade-in ' : ''}relative z-10`}
+          style={playHeroIntro ? { animationDelay: '3820ms', animationDuration: '600ms' } : undefined}
+        >
+          <ImpactStats tickerDelay={playHeroIntro ? 3.85 : 0.05} />
+        </div>
 
         {/* Features & Interactive Innovation Tracks */}
         <section id="features" className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:py-24">
@@ -510,7 +684,14 @@ export function LandingPage() {
               Why Participate
             </span>
             <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-navy sm:text-4xl">
-              Event Highlights &amp; Features
+              Event{' '}
+              <Highlighter action="highlight" color="#FDE68A" delay={120}>
+                Highlights
+              </Highlighter>{' '}
+              &amp;{' '}
+              <Highlighter action="underline" color="#F59E0B" delay={480}>
+                Features
+              </Highlighter>
             </h2>
             <p className="mt-3 text-base text-slate-600">
               Built for engineering makers who want real feedback, live visibility, and a memorable
@@ -524,10 +705,10 @@ export function LandingPage() {
             ))}
           </div>
 
-          {/* Interactive Innovation Tracks */}
+          {/* Innovation Tracks (dual-row opposite-direction Marquee) */}
           <div
             ref={tracksRef}
-            className={`reveal mt-10 rounded-3xl border border-slate-200 bg-white p-5 shadow-card transition-all duration-300 hover:border-[#0B2253]/25 sm:mt-14 sm:p-8 ${
+            className={`reveal mt-10 overflow-hidden rounded-3xl border border-slate-200 bg-white p-5 shadow-card transition-all duration-300 hover:border-[#0B2253]/25 sm:mt-14 sm:p-8 ${
               tracksInView ? 'is-visible' : ''
             }`}
           >
@@ -536,46 +717,88 @@ export function LandingPage() {
                 <span className="text-xs font-bold uppercase tracking-[0.15em] text-gold-dark">
                   Explore Domains
                 </span>
-                <h3 className="mt-1 text-2xl font-extrabold tracking-tight text-navy">
-                  Innovation Tracks
+                <h3 className="mt-1">
+                  <DiaTextReveal
+                    className="text-2xl font-extrabold tracking-tight"
+                    text="Innovation Tracks"
+                    colors={['#A97CF8', '#F38CB8', '#FDCC92']}
+                  />
                 </h3>
               </div>
               <p className="text-xs font-medium text-slate-500">
-                Select a track to view project focus areas
+                Hover or tap any track to pause
               </p>
             </div>
 
-            <div className="mt-6 flex flex-wrap gap-2.5">
-              {TRACKS.map((track) => {
-                const Icon = track.icon;
-                const isActive = track.id === activeTrackId;
-                return (
-                  <button
-                    key={track.id}
-                    type="button"
-                    onClick={() => setActiveTrackId(track.id)}
-                    aria-pressed={isActive}
-                    className={`inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold transition-all ${
-                      isActive
-                        ? 'border-navy bg-navy text-white shadow-sm'
-                        : 'border-slate-200 bg-canvas text-slate-700 hover:border-navy/30 hover:bg-white hover:text-navy'
-                    }`}
-                  >
-                    <Icon className={`h-4 w-4 ${isActive ? 'text-gold' : 'text-navy/70'}`} />
-                    {track.label}
-                  </button>
-                );
-              })}
-            </div>
+            <div className="relative mt-6 flex w-full flex-col gap-3 overflow-hidden">
+              <Marquee pauseOnHover repeat={2} duration={44} className="[--gap:1rem]">
+                {TRACKS.map((track, idx) => {
+                  const Icon = track.icon;
+                  return (
+                    <figure
+                      key={`top-${track.id}`}
+                      className="flex w-[264px] shrink-0 flex-col rounded-2xl border border-slate-200 bg-canvas p-4 transition-colors duration-200 hover:border-navy/25 hover:bg-slate-50 sm:w-[300px]"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                            idx % 2 === 0
+                              ? 'bg-gold-soft text-gold-dark'
+                              : 'bg-navy-soft text-navy'
+                          }`}
+                        >
+                          <Icon className="h-5 w-5" />
+                        </div>
+                        <figcaption className="text-sm font-bold leading-snug text-navy sm:text-base">
+                          {track.label}
+                        </figcaption>
+                      </div>
+                      <blockquote className="mt-2.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                        {track.summary}
+                      </blockquote>
+                    </figure>
+                  );
+                })}
+              </Marquee>
 
-            <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-canvas p-5 sm:flex-row sm:items-center">
-              <div className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gold-soft text-gold-dark">
-                <ActiveTrackIcon className="h-6 w-6" />
-              </div>
-              <div>
-                <h4 className="text-base font-bold text-navy">{activeTrack.label}</h4>
-                <p className="mt-1 text-sm leading-relaxed text-slate-600">{activeTrack.summary}</p>
-              </div>
+              <Marquee reverse pauseOnHover repeat={2} duration={54} className="[--gap:1rem]">
+                {[...TRACKS.slice(3), ...TRACKS.slice(0, 3)].map((track, idx) => {
+                  const Icon = track.icon;
+                  return (
+                    <figure
+                      key={`bot-${track.id}`}
+                      className="flex w-[264px] shrink-0 flex-col rounded-2xl border border-slate-200 bg-canvas p-4 transition-colors duration-200 hover:border-navy/25 hover:bg-slate-50 sm:w-[300px]"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                            idx % 2 === 0
+                              ? 'bg-navy-soft text-navy'
+                              : 'bg-gold-soft text-gold-dark'
+                          }`}
+                        >
+                          <Icon className="h-5 w-5" />
+                        </div>
+                        <figcaption className="text-sm font-bold leading-snug text-navy sm:text-base">
+                          {track.label}
+                        </figcaption>
+                      </div>
+                      <blockquote className="mt-2.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                        {track.summary}
+                      </blockquote>
+                    </figure>
+                  );
+                })}
+              </Marquee>
+
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-white to-transparent sm:w-20"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-white to-transparent sm:w-20"
+              />
             </div>
           </div>
         </section>
@@ -591,7 +814,14 @@ export function LandingPage() {
                 Before You Register
               </span>
               <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-navy sm:text-4xl">
-                Participation Requirements &amp; Guidelines
+                Participation{' '}
+                <Highlighter action="highlight" color="#87CEFA" delay={140}>
+                  Requirements
+                </Highlighter>{' '}
+                &amp;{' '}
+                <Highlighter action="underline" color="#EF4444" delay={520}>
+                  Guidelines
+                </Highlighter>
               </h2>
               <p className="mt-3 text-base text-slate-600">
                 Review these quick essentials so your team arrives expo-ready on {EVENT_DATE_DISPLAY}.
@@ -622,69 +852,43 @@ export function LandingPage() {
                     verification.
                   </p>
                 </div>
-                <Link
+                <RippleButtonShader
+                  as={Link}
                   to="/register"
-                  className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-gold px-5 py-3 text-sm font-extrabold text-navy transition-colors hover:bg-gold-hover hover:text-white"
+                  navigateDelay={420}
+                  shader={REGISTER_GOLD_BUTTON_SHADER}
+                  borderRadius={12}
+                  className="group mt-6 inline-flex w-full items-center justify-center rounded-xl border-0 bg-gold px-5 py-3 text-sm font-extrabold text-navy shadow-[0_8px_20px_-8px_rgba(245,158,11,0.55),0_1px_2px_rgba(0,0,0,0.2)] transition-[transform,filter] duration-200 ease-out hover:[filter:brightness(1.06)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold active:opacity-100 motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[.97]"
                 >
-                  Register Your Team
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
+                  <span className="inline-flex items-center gap-2">
+                    Register Your Team
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="h-4 w-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
+                    />
+                  </span>
+                </RippleButtonShader>
               </div>
             </div>
           </div>
         </section>
 
         {/* Project Expo 1.0 Photo Gallery */}
-        <section id="gallery" className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:py-24">
+        <section id="gallery" className="mx-auto max-w-6xl px-4 pb-12 pt-8 sm:px-6 sm:pb-16 sm:pt-14 lg:pb-20 lg:pt-16">
           <div className="mx-auto max-w-2xl text-center">
             <span className="inline-block rounded-full bg-navy-soft px-3.5 py-1 text-xs font-bold uppercase tracking-[0.15em] text-navy">
               Throwback Moments
             </span>
             <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-navy sm:text-4xl">
-              Project Expo 1.0 Photo Gallery
+              Project Expo 1.0 Gallery
             </h2>
             <p className="mt-3 text-base text-slate-600">
               Highlights from last year&apos;s edition featuring 75 teams and 250+ student innovators.
             </p>
           </div>
 
-          <div className="mt-8 sm:mt-10">
+          <div className="mt-3 sm:mt-5">
             <GalleryMarquee />
-          </div>
-        </section>
-
-        {/* Bottom CTA Strip */}
-        <section className="mx-auto max-w-6xl px-4 pb-14 sm:px-6 sm:pb-20">
-          <div className="overflow-hidden rounded-3xl border border-navy/10 bg-navy px-6 py-10 text-center text-white shadow-navy sm:px-12 sm:py-12">
-            <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-gold">
-              {EVENT_DATE_DISPLAY} • Raghu Engineering College
-            </p>
-            <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#5B21B6] to-[#7C3AED] px-4 py-1 text-xs font-extrabold uppercase tracking-[0.16em] text-white shadow-sm">
-              <Sparkles className="h-3.5 w-3.5 text-gold-soft" />
-              Limited Early Bird Offer
-            </div>
-            <h2 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-4xl">
-              Lock Your Slot for{' '}
-              <span className="inline-flex items-baseline gap-2 whitespace-nowrap">
-                <span className="text-gold">₹{REGISTRATION_FEE}</span>
-                {ORIGINAL_FEE > REGISTRATION_FEE && (
-                  <span className="text-lg font-bold text-slate-400 line-through decoration-red-400 sm:text-2xl">
-                    ₹{ORIGINAL_FEE}
-                  </span>
-                )}
-              </span>
-            </h2>
-            <p className="mx-auto mt-3 max-w-xl text-sm text-slate-300 sm:text-base">
-              Bring your working prototype, meet industry mentors, and compete for the ₹20,000 prize
-              pool at Mega Project Expo 2.0.
-            </p>
-            <Link
-              to="/register"
-              className="mt-7 inline-flex items-center gap-2 rounded-2xl bg-gold px-8 py-4 text-base font-extrabold text-navy shadow-sm transition-all hover:-translate-y-0.5 hover:bg-gold-hover hover:text-white"
-            >
-              Register Your Team
-              <ArrowRight className="h-5 w-5" />
-            </Link>
           </div>
         </section>
       </main>

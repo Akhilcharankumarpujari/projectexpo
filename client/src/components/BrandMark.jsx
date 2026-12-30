@@ -1,9 +1,18 @@
 import { Settings } from 'lucide-react';
+import { TextAnimate } from './ui/text-animate';
 
 /**
  * Event title with a subtle slowly rotating gear replacing the "O" in PROJECT.
+ * Hero variant plays Magic UI-style `TextAnimate` (`blurIn` by whole text)
+ * right after the typing subtitle finishes.
  */
-export function ExpoTitle({ size = 'hero', className = '' }) {
+export function ExpoTitle({
+  size = 'hero',
+  className = '',
+  delay = 1480,
+  duration = 700,
+  skipAnimation = false,
+}) {
   if (size === 'compact') {
     return (
       <span
@@ -24,10 +33,9 @@ export function ExpoTitle({ size = 'hero', className = '' }) {
     );
   }
 
-  return (
-    <h1
-      className={`text-balance text-center text-4xl font-extrabold leading-[1.08] tracking-tight text-navy sm:text-5xl md:text-6xl lg:text-7xl ${className}`}
-    >
+  const heroClassName = `text-balance text-center text-4xl font-extrabold leading-[1.08] tracking-tight text-navy sm:text-5xl md:text-6xl lg:text-7xl ${className}`;
+  const titleContent = (
+    <>
       <span className="block sm:inline">MEGA </span>
       <span className="inline-flex items-center justify-center whitespace-nowrap">
         <span>PR</span>
@@ -46,6 +54,24 @@ export function ExpoTitle({ size = 'hero', className = '' }) {
           2.0
         </span>
       </span>
-    </h1>
+    </>
+  );
+
+  if (skipAnimation) {
+    return <h1 className={heroClassName}>{titleContent}</h1>;
+  }
+
+  return (
+    <TextAnimate
+      as="h1"
+      animation="blurIn"
+      by="text"
+      once
+      delay={delay}
+      duration={duration}
+      className={heroClassName}
+    >
+      {titleContent}
+    </TextAnimate>
   );
 }

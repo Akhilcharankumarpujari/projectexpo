@@ -21,6 +21,8 @@ import {
 import { ExpoTitle } from '../components/BrandMark';
 import { Footer } from '../components/Footer';
 import { Toast } from '../components/Toast';
+import { RippleButtonShader, NAVY_BUTTON_SHADER } from '../components/ui/ripple-button-shader';
+import { Confetti } from '../components/ui/confetti';
 import {
   ORIGINAL_FEE,
   REGISTRATION_FEE,
@@ -193,6 +195,7 @@ export function RegisterPage() {
 
   // Step 3 confirmation state
   const [submittedRecord, setSubmittedRecord] = useState(null);
+  const confettiRef = useRef(null);
 
   useEffect(() => {
     if (!upiIntentUrl) {
@@ -1074,16 +1077,18 @@ export function RegisterPage() {
                 Amount payable in Step 2:{' '}
                 <strong className="font-extrabold text-navy">₹{REGISTRATION_FEE}</strong> per team
               </p>
-              <button
+              <RippleButtonShader
                 type="submit"
+                shader={NAVY_BUTTON_SHADER}
+                borderRadius={16}
                 disabled={
                   teamNameStatus === 'checking' ||
                   teamNameStatus === 'taken' ||
                   teamNameStatus === 'invalid'
                 }
-                className="btn-shimmer btn-cta-glow inline-flex items-center justify-center gap-2 rounded-2xl bg-navy px-7 py-3.5 text-sm font-bold text-white shadow-navy transition-all duration-200 hover:-translate-y-0.5 hover:bg-navy-hover disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 sm:text-base"
+                className="group inline-flex items-center justify-center rounded-2xl border-0 bg-navy px-7 py-3.5 text-sm font-bold tracking-tight text-white shadow-[0_1px_1px_#0005,0_14px_26px_-12px_#7a4dff99,-26px_12px_24px_-18px_#19d3ff80,26px_12px_24px_-18px_#ff4d8d80] transition-[transform,filter,opacity] duration-200 ease-out [text-shadow:0_1px_3px_#000a] hover:[filter:brightness(1.08)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-500 active:opacity-100 motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 sm:text-base"
               >
-                <span className="relative z-10 inline-flex items-center gap-2">
+                <span className="inline-flex items-center gap-2">
                   {teamNameStatus === 'checking' ? (
                     <>
                       <Loader2 className="h-4.5 w-4.5 animate-spin" />
@@ -1092,11 +1097,11 @@ export function RegisterPage() {
                   ) : (
                     <>
                       Proceed to Payment
-                      <ArrowRight className="h-4.5 w-4.5" />
+                      <ArrowRight className="h-4.5 w-4.5 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
                     </>
                   )}
                 </span>
-              </button>
+              </RippleButtonShader>
             </div>
           </form>
         )}
@@ -1398,12 +1403,14 @@ export function RegisterPage() {
                   ) : null}
                 </div>
 
-                <button
+                <RippleButtonShader
                   type="submit"
+                  shader={NAVY_BUTTON_SHADER}
+                  borderRadius={16}
                   disabled={isSubmitting}
-                  className="btn-shimmer btn-cta-glow mt-6 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-navy px-6 py-4 text-sm font-bold text-white shadow-navy transition-all duration-200 hover:-translate-y-0.5 hover:bg-navy-hover disabled:cursor-not-allowed disabled:opacity-70 sm:text-base"
+                  className="group mt-6 inline-flex w-full items-center justify-center rounded-2xl border-0 bg-navy px-6 py-4 text-sm font-bold tracking-tight text-white shadow-[0_1px_1px_#0005,0_14px_26px_-12px_#7a4dff99,-26px_12px_24px_-18px_#19d3ff80,26px_12px_24px_-18px_#ff4d8d80] transition-[transform,filter,opacity] duration-200 ease-out [text-shadow:0_1px_3px_#000a] hover:[filter:brightness(1.08)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-500 active:opacity-100 motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-70 sm:text-base"
                 >
-                  <span className="relative z-10 inline-flex items-center gap-2">
+                  <span className="inline-flex items-center gap-2">
                     {isSubmitting ? (
                       <>
                         <Loader2 className="h-5 w-5 animate-spin" />
@@ -1416,7 +1423,7 @@ export function RegisterPage() {
                       </>
                     )}
                   </span>
-                </button>
+                </RippleButtonShader>
               </div>
             </div>
           </form>
@@ -1425,20 +1432,35 @@ export function RegisterPage() {
         {/* STEP 3: CONFIRMATION SCREEN */}
         {step === 3 && submittedRecord && (
           <div className="mx-auto max-w-2xl animate-fade-up">
-            <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card">
-              <div className="bg-navy px-6 py-8 text-center text-white sm:px-8 sm:py-10">
-                <div className="animate-pop-bounce mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg ring-4 ring-emerald-400/30">
-                  <Check className="h-9 w-9" strokeWidth={3} />
+            <div className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card">
+              <div
+                onClick={() =>
+                  confettiRef.current?.fire({
+                    particleCount: 55,
+                    spread: 90,
+                    origin: { x: 0.5, y: 0.6 },
+                  })
+                }
+                className="relative overflow-hidden bg-navy px-6 py-8 text-center text-white sm:px-8 sm:py-10"
+              >
+                <Confetti
+                  ref={confettiRef}
+                  className="absolute inset-0 z-10 h-full w-full"
+                />
+                <div className="relative z-20">
+                  <div className="animate-pop-bounce mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg ring-4 ring-emerald-400/30">
+                    <Check className="h-9 w-9" strokeWidth={3} />
+                  </div>
+                  <span className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-gold-soft px-3.5 py-1 text-xs font-extrabold text-gold-dark">
+                    Registration Submitted • Under Verification
+                  </span>
+                  <h1 className="mt-3 text-2xl font-extrabold sm:text-3xl">
+                    You&apos;re Registered for Expo 2.0!
+                  </h1>
+                  <p className="mt-2 text-sm text-slate-300">
+                    Save your UTR number below. Our team will verify your payment screenshot shortly.
+                  </p>
                 </div>
-                <span className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-gold-soft px-3.5 py-1 text-xs font-extrabold text-gold-dark">
-                  Registration Submitted • Under Verification
-                </span>
-                <h1 className="mt-3 text-2xl font-extrabold sm:text-3xl">
-                  You&apos;re Registered for Expo 2.0!
-                </h1>
-                <p className="mt-2 text-sm text-slate-300">
-                  Save your UTR number below. Our team will verify your payment screenshot shortly.
-                </p>
               </div>
 
               <div className="p-5 sm:p-8">
