@@ -4,7 +4,16 @@ import { useMemo } from 'react';
  * Magic UI-style Meteors (zero extra dependencies).
  * Uses deterministic pseudo-random positions so renders stay stable without flicker.
  */
-export function Meteors({ number = 24, className = '' }) {
+export function Meteors({
+  number = 24,
+  className = '',
+  travel = 520,
+  minLength = 44,
+  maxLength = 88,
+  maxDelay = 4.2,
+  minDuration = 2.8,
+  durationSpread = 3.4,
+}) {
   const meteors = useMemo(
     () =>
       Array.from({ length: number }, (_, idx) => {
@@ -20,16 +29,20 @@ export function Meteors({ number = 24, className = '' }) {
           id: idx,
           top: `${Math.round(r1 * 45 - 12)}%`,
           left: `${Math.round(r2 * 125 - 5)}%`,
-          delay: `${(r3 * 4.2).toFixed(2)}s`,
-          duration: `${(2.8 + r1 * 3.4).toFixed(2)}s`,
-          length: `${44 + Math.round(r2 * 44)}px`,
+          delay: `${(r3 * maxDelay).toFixed(2)}s`,
+          duration: `${(minDuration + r1 * durationSpread).toFixed(2)}s`,
+          length: `${minLength + Math.round(r2 * Math.max(0, maxLength - minLength))}px`,
         };
       }),
-    [number]
+    [number, minLength, maxLength, maxDelay, minDuration, durationSpread]
   );
 
   return (
-    <div aria-hidden="true" className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`}>
+    <div
+      aria-hidden="true"
+      style={{ '--meteor-travel': `-${Math.abs(travel)}px` }}
+      className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`}
+    >
       {meteors.map((m) => (
         <span
           key={m.id}

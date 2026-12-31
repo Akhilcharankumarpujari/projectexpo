@@ -202,7 +202,7 @@
 
 /* Form input consistency with smooth focus ring transition */
 .form-input {
-  @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-all duration-200 focus:border-navy focus:outline-none focus:ring-4 focus:ring-navy/10;
+  @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-500/75 transition-all duration-200 focus:border-navy focus:outline-none focus:ring-4 focus:ring-navy/10;
 }
 
 .form-input-error {
@@ -352,13 +352,15 @@
     opacity: 1;
   }
   100% {
-    transform: rotate(215deg) translateX(-520px);
+    transform: rotate(215deg) translateX(var(--meteor-travel, -520px));
     opacity: 0;
   }
 }
 
 .animate-meteor {
-  animation: meteor 5s linear infinite;
+  opacity: 0;
+  transform: rotate(215deg);
+  animation: meteor 5s linear infinite backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

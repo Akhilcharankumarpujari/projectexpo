@@ -34,6 +34,7 @@ import {
 } from '../config/env';
 
 const YEARS = ['1st Year', '2nd Year', '3rd Year', '4th Year'];
+const TEAM_SIZE_LABELS = { 1: 'Solo', 2: 'Duo', 3: 'Trio', 4: 'Squad' };
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_REGEX = /^\d{10}$/;
 const UTR_REGEX = /^\d{12}$/;
@@ -112,7 +113,7 @@ function Stepper({ currentStep }) {
                     ? 'scale-100 bg-emerald-600 text-white shadow-sm'
                     : isActive
                       ? 'scale-105 bg-navy text-white ring-4 ring-navy/15'
-                      : 'scale-95 bg-slate-100 text-slate-400'
+                      : 'scale-95 bg-slate-100 text-slate-600 ring-1 ring-slate-200'
                 }`}
               >
                 {isCompleted ? (
@@ -123,7 +124,7 @@ function Stepper({ currentStep }) {
               </div>
               <span
                 className={`whitespace-nowrap text-[11px] font-bold transition-colors duration-300 sm:text-xs ${
-                  isActive || isCompleted ? 'text-navy' : 'text-slate-400'
+                  isActive || isCompleted ? 'text-navy' : 'text-slate-500'
                 }`}
               >
                 <span className="hidden sm:inline">{step.title}</span>
@@ -136,7 +137,7 @@ function Stepper({ currentStep }) {
             circle,
             <div
               key={`line-${step.id}`}
-              className="mx-2 mb-5 h-1 overflow-hidden rounded-full bg-slate-100 sm:mx-3 sm:h-1.5"
+              className="mx-2 mb-5 h-1 overflow-hidden rounded-full bg-slate-200 sm:mx-3 sm:h-1.5"
             >
               <div
                 className={`h-full rounded-full bg-gradient-to-r from-navy to-[#6D28D9] transition-all duration-500 ease-out ${
@@ -699,7 +700,7 @@ export function RegisterPage() {
 
       <main className="animate-page-enter mx-auto w-full max-w-4xl flex-1 px-3 py-3 sm:px-6 sm:py-8">
         {step !== 3 && (
-          <div className="mb-5 sm:mb-6">
+          <div className="mb-4 sm:mb-6">
             <h1 className="text-2xl font-extrabold tracking-tight text-navy sm:text-3xl">
               Team Registration
             </h1>
@@ -717,23 +718,23 @@ export function RegisterPage() {
             key="step-1"
             onSubmit={handleProceedToPayment}
             noValidate
-            className={`space-y-5 sm:space-y-6 ${
+            className={`space-y-4 sm:space-y-6 ${
               stepDirection === 'back' ? 'animate-step-back' : 'animate-step-forward'
             }`}
           >
             {/* Team Info Card */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card sm:p-7">
-              <div className="mb-5 flex items-center gap-2.5">
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-card sm:p-7">
+              <div className="mb-4 flex items-center gap-2.5 sm:mb-5">
                 <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-navy-soft text-navy">
                   <Users className="h-[18px] w-[18px]" />
                 </div>
                 <div>
                   <h2 className="text-base font-bold text-navy">Team Information</h2>
-                  <p className="text-xs text-slate-500">Choose your team name and size (1–4 members)</p>
+                  <p className="text-xs text-slate-600">Choose your team name and size (1–4 members)</p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5">
                 <div>
                   <label htmlFor="teamName" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600">
                     Team Name <span className="text-red-500">*</span>
@@ -769,7 +770,7 @@ export function RegisterPage() {
                           : ''
                     }`}
                   />
-                  <div id="teamName-feedback" className="mt-1.5 min-h-[18px]" aria-live="polite">
+                  <div id="teamName-feedback" className="mt-1 min-h-0 sm:min-h-[18px]" aria-live="polite">
                     {teamNameStatus === 'checking' && (
                       <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
                         <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-navy" />
@@ -820,15 +821,45 @@ export function RegisterPage() {
                           type="button"
                           onClick={() => setTotalMembers(count)}
                           aria-pressed={active}
-                          className={`flex flex-col items-center justify-center rounded-xl border py-2 text-sm font-bold transition-all ${
+                          className={`relative flex flex-col items-center justify-center overflow-hidden rounded-xl border py-2 text-sm font-bold transition-all ${
                             active
-                              ? 'border-navy bg-navy text-white shadow-sm'
-                              : 'border-slate-200 bg-canvas text-slate-700 hover:border-navy/30 hover:bg-white'
+                              ? 'border-[#0B2253] bg-gradient-to-br from-[#06122B] via-[#0B2253] to-[#16367A] text-white shadow-md shadow-[#0B2253]/25'
+                              : 'border-slate-300 bg-slate-50 text-slate-900 hover:border-[#0B2253]/50 hover:bg-white'
                           }`}
                         >
-                          <span>{count}</span>
-                          <span className={`text-[10px] font-medium ${active ? 'text-gold' : 'text-slate-400'}`}>
-                            {count === 1 ? 'Solo' : 'Members'}
+                          {active && (
+                            <>
+                              <Meteors
+                                number={5}
+                                travel={150}
+                                minLength={16}
+                                maxLength={28}
+                                maxDelay={3.0}
+                                minDuration={2.2}
+                                durationSpread={1.6}
+                                className="z-0 opacity-75"
+                              />
+                              <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-0 z-[1] bg-[radial-gradient(ellipse_at_center,rgba(6,18,43,0.68)_0%,rgba(6,18,43,0.2)_62%,transparent_100%)]"
+                              />
+                            </>
+                          )}
+                          <span
+                            className={`relative z-10 leading-tight ${
+                              active ? 'drop-shadow-[0_1px_1px_rgba(0,0,0,0.45)]' : ''
+                            }`}
+                          >
+                            {count}
+                          </span>
+                          <span
+                            className={`relative z-10 mt-0.5 text-[10px] leading-tight ${
+                              active
+                                ? 'font-semibold text-amber-300 drop-shadow-[0_1px_1px_rgba(0,0,0,0.45)]'
+                                : 'font-medium text-slate-600'
+                            }`}
+                          >
+                            {TEAM_SIZE_LABELS[count]}
                           </span>
                         </button>
                       );
@@ -839,15 +870,15 @@ export function RegisterPage() {
             </div>
 
             {/* Team Lead Card */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card sm:p-7">
-              <div className="mb-5 flex items-center justify-between gap-2">
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-card sm:p-7">
+              <div className="mb-4 flex items-center justify-between gap-2 sm:mb-5">
                 <div className="flex items-center gap-2.5">
                   <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gold-soft text-gold-dark">
                     <User className="h-[18px] w-[18px]" />
                   </div>
                   <div>
                     <h2 className="text-base font-bold text-navy">Team Lead (Member 1)</h2>
-                    <p className="text-xs text-slate-500">Primary point of contact for event updates</p>
+                    <p className="text-xs text-slate-600">Primary point of contact for event updates</p>
                   </div>
                 </div>
                 <span className="rounded-full bg-navy-soft px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-navy">
@@ -855,7 +886,7 @@ export function RegisterPage() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
                 <div>
                   <label htmlFor="lead-name" className="mb-1.5 block text-xs font-bold text-slate-700">
                     Full Name <span className="text-red-500">*</span>
@@ -972,7 +1003,7 @@ export function RegisterPage() {
                     <div
                       key={memberNum}
                       style={{ animationDelay: `${slotIdx * 60}ms` }}
-                      className="animate-teammate-in rounded-2xl border border-slate-200 bg-white p-5 shadow-card transition-colors duration-200 hover:border-[#0B2253]/25 sm:p-6"
+                      className="animate-teammate-in rounded-2xl border border-slate-200 bg-white p-4 shadow-card transition-colors duration-200 hover:border-[#0B2253]/25 sm:p-6"
                     >
                       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                         <div className="flex items-center gap-2">
@@ -995,7 +1026,7 @@ export function RegisterPage() {
                         </label>
                       </div>
 
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
                         <div>
                           <label
                             htmlFor={`m${memberNum}-name`}
@@ -1158,13 +1189,13 @@ export function RegisterPage() {
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-card">
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
                 <div>
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
                     Team Name
                   </span>
                   <span className="font-bold text-navy">{cleanTeamName(teamName)}</span>
                 </div>
                 <div>
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
                     Total Members
                   </span>
                   <span className="font-bold text-navy">
@@ -1172,7 +1203,7 @@ export function RegisterPage() {
                   </span>
                 </div>
                 <div>
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
                     Amount Payable
                   </span>
                   <span className="inline-flex items-center rounded-md bg-gold-soft px-2 py-0.5 font-extrabold text-navy">
@@ -1513,7 +1544,7 @@ export function RegisterPage() {
               <div className="p-4 sm:p-7">
                 <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 rounded-2xl border border-slate-200 bg-canvas p-3.5 sm:gap-4 sm:p-5">
                   <div className="min-w-0">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:text-[11px]">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:text-[11px]">
                       Team Name
                     </p>
                     <p className="mt-0.5 truncate text-sm font-extrabold text-navy sm:text-base">
@@ -1521,7 +1552,7 @@ export function RegisterPage() {
                     </p>
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:text-[11px]">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:text-[11px]">
                       UTR Number
                     </p>
                     <p className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-navy sm:text-base">
@@ -1529,7 +1560,7 @@ export function RegisterPage() {
                     </p>
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:text-[11px]">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:text-[11px]">
                       Amount Paid
                     </p>
                     <p className="mt-0.5 text-xs font-bold text-slate-800 sm:text-sm">
@@ -1538,7 +1569,7 @@ export function RegisterPage() {
                     </p>
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:text-[11px]">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:text-[11px]">
                       Submitted At (IST)
                     </p>
                     <p className="mt-0.5 text-xs font-bold text-slate-800 sm:text-sm">
