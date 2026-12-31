@@ -58,19 +58,25 @@ const LOGOS = [
     src: '/logos/silver-jubilee.png',
     alt: '25 Years Silver Jubilee - Raghu Engineering College',
     label: '25 Years Silver Jubilee',
-    sizeClass: 'h-12 sm:h-20',
+    sizeClass: 'h-[54px] sm:h-[72px] md:h-[88px]',
   },
   {
     src: '/logos/rec-crest.png',
     alt: 'Raghu Engineering College Crest',
     label: 'REC Crest',
-    sizeClass: 'h-12 sm:h-[76px]',
+    sizeClass: 'h-[54px] sm:h-[72px] md:h-[84px]',
   },
   {
     src: '/logos/scope-iot.png',
     alt: 'RAGHU SCOPE IoT',
     label: 'RAGHU SCOPE IoT',
-    sizeClass: 'h-12 sm:h-20',
+    sizeClass: 'h-[54px] sm:h-[72px] md:h-[88px]',
+  },
+  {
+    src: '/logos/raghu-35-years.png',
+    alt: '35 Years of Excellence - Raghu Educational Institutions (1991-2026)',
+    label: '35 Years of Excellence',
+    sizeClass: 'h-[54px] sm:h-[72px] md:h-[84px]',
   },
 ];
 
@@ -483,15 +489,15 @@ export function LandingPage() {
           <div className="relative mx-auto max-w-5xl px-4 text-center sm:px-6">
             {/* Official Logo Strip (matching event poster) */}
             <div className="mb-4 flex justify-center sm:mb-7">
-              <div className="inline-flex flex-nowrap items-center justify-center gap-3 rounded-2xl border border-slate-200/90 bg-white px-3.5 py-2.5 shadow-card sm:gap-0 sm:px-7 sm:py-4">
+              <div className="inline-flex flex-nowrap items-center justify-center gap-3 rounded-2xl border border-slate-200/90 bg-white px-3 py-2.5 shadow-card sm:gap-0 sm:px-6 sm:py-4 md:px-7">
                 {LOGOS.map((logo, idx) => (
                   <div
                     key={logo.label}
                     className={`flex items-center justify-center ${
                       idx > 0
-                        ? 'sm:border-l sm:border-[#7C3AED]/30 sm:pl-6'
+                        ? 'sm:border-l sm:border-[#7C3AED]/30 sm:pl-5 md:pl-6'
                         : ''
-                    } ${idx < LOGOS.length - 1 ? 'sm:pr-6' : ''}`}
+                    } ${idx < LOGOS.length - 1 ? 'sm:pr-5 md:pr-6' : ''}`}
                   >
                     <img
                       src={logo.src}
