@@ -22,6 +22,9 @@ const QUICK_LINKS = [
 ];
 
 export function Footer() {
+  const email = CONTACT_EMAIL || 'ssvcharan007@gmail.com';
+  const phone = CONTACT_PHONE || '+91 7337036740';
+
   return (
     <footer className="relative mt-auto overflow-hidden bg-gradient-to-br from-[#06122B] via-[#0B2253] to-[#16367A] text-white">
       <Meteors number={22} className="z-0" />
@@ -108,28 +111,24 @@ export function Footer() {
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
                 <span>Raghu Engineering College</span>
               </li>
-              {CONTACT_EMAIL && (
-                <li className="flex items-start gap-2.5">
-                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
-                  <a
-                    href={`mailto:${CONTACT_EMAIL}`}
-                    className="break-all transition-colors hover:text-white hover:underline underline-offset-2"
-                  >
-                    {CONTACT_EMAIL}
-                  </a>
-                </li>
-              )}
-              {CONTACT_PHONE && (
-                <li className="flex items-start gap-2.5">
-                  <Phone className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
-                  <a
-                    href={`tel:${CONTACT_PHONE.replace(/\s+/g, '')}`}
-                    className="transition-colors hover:text-white"
-                  >
-                    {CONTACT_PHONE}
-                  </a>
-                </li>
-              )}
+              <li className="flex items-start gap-2.5">
+                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+                <a
+                  href={`mailto:${email}`}
+                  className="break-all transition-colors hover:text-white hover:underline underline-offset-2"
+                >
+                  {email}
+                </a>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <Phone className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+                <a
+                  href={`tel:${phone.replace(/\s+/g, '')}`}
+                  className="transition-colors hover:text-white"
+                >
+                  {phone}
+                </a>
+              </li>
             </ul>
 
             <Link

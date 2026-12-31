@@ -375,6 +375,16 @@ let heroIntroPlayed = false;
 export function LandingPage() {
   const [playHeroIntro] = useState(() => !heroIntroPlayed);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showNavRegister, setShowNavRegister] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setShowNavRegister(window.scrollY > 140);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     if (heroIntroPlayed) return undefined;
@@ -421,7 +431,13 @@ export function LandingPage() {
               ))}
               <Link
                 to="/register"
-                className="btn-shimmer btn-cta-glow inline-flex items-center gap-1.5 rounded-xl bg-navy px-4 py-2 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-navy-hover"
+                aria-hidden={!showNavRegister}
+                tabIndex={showNavRegister ? 0 : -1}
+                className={`btn-shimmer btn-cta-glow inline-flex items-center gap-1.5 rounded-xl bg-navy px-4 py-2 text-sm font-bold text-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-navy-hover ${
+                  showNavRegister
+                    ? 'translate-y-0 scale-100 opacity-100'
+                    : 'pointer-events-none -translate-y-1 scale-95 opacity-0'
+                }`}
               >
                 <span className="relative z-10 inline-flex items-center gap-1.5">
                   Register Now
@@ -433,7 +449,13 @@ export function LandingPage() {
             <div className="flex shrink-0 items-center gap-1.5 md:hidden">
               <Link
                 to="/register"
-                className="inline-flex items-center gap-1 rounded-xl bg-navy px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-navy-hover"
+                aria-hidden={!showNavRegister}
+                tabIndex={showNavRegister ? 0 : -1}
+                className={`inline-flex items-center gap-1 rounded-xl bg-navy px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-all duration-300 hover:bg-navy-hover ${
+                  showNavRegister
+                    ? 'translate-x-0 scale-100 opacity-100'
+                    : 'pointer-events-none translate-x-2 scale-95 opacity-0'
+                }`}
               >
                 Register
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -452,7 +474,7 @@ export function LandingPage() {
 
           {/* Floating Mobile Dropdown anchored right below the menu button */}
           {mobileMenuOpen && (
-            <div className="animate-scale-in absolute right-0 top-full z-50 mt-2 w-56 origin-top-right rounded-2xl border border-slate-200 bg-white p-2 shadow-xl md:hidden">
+            <div className="animate-scale-in absolute right-0 top-full z-50 mt-2 w-52 origin-top-right rounded-2xl border border-slate-200 bg-white p-2 shadow-xl md:hidden">
               <div className="flex flex-col gap-0.5">
                 {NAV_LINKS.map((link) => (
                   <a
@@ -464,14 +486,6 @@ export function LandingPage() {
                     {link.label}
                   </a>
                 ))}
-                <Link
-                  to="/register"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl bg-navy px-3.5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-navy-hover"
-                >
-                  Register Now
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
               </div>
             </div>
           )}
