@@ -94,8 +94,28 @@ const renderEmailShell = ({
   badgeStyle,
   badgeLabel,
   rosterHtml,
+  whatsappUrl = '',
   footerNoteHtml,
-}) => `<!doctype html>
+}) => {
+  const safeWhatsappUrl =
+    whatsappUrl && /^https?:\/\//i.test(whatsappUrl) ? escapeHtml(whatsappUrl) : '';
+  const whatsappBlockHtml = safeWhatsappUrl
+    ? `
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin-top:22px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;">
+                  <tr>
+                    <td style="padding:16px 18px;text-align:center;">
+                      <p style="margin:0 0 10px;font-size:13px;line-height:1.5;color:#166534;font-weight:600;">
+                        Join the official WhatsApp group for stall numbers, reporting schedule &amp; live updates:
+                      </p>
+                      <a href="${safeWhatsappUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 24px;border-radius:10px;background:#16a34a;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">
+                        Join WhatsApp Group &#8594;
+                      </a>
+                    </td>
+                  </tr>
+                </table>`
+    : '';
+
+  return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -163,6 +183,7 @@ const renderEmailShell = ({
                   </tr>
                   ${rosterHtml}
                 </table>
+                ${whatsappBlockHtml}
 
                 <p style="margin:22px 0 0;font-size:13px;line-height:1.65;color:#475569;">${footerNoteHtml}</p>
               </td>
@@ -178,6 +199,7 @@ const renderEmailShell = ({
     </table>
   </body>
 </html>`;
+};
 
 const buildEmailContent = (registration, recipient) => {
   const teamName = escapeHtml(registration.teamName);
@@ -188,6 +210,7 @@ const buildEmailContent = (registration, recipient) => {
   const submittedAt = escapeHtml(formatIST(registration.createdAt));
   const contactEmailRaw = process.env.CONTACT_EMAIL || 'akhilcharankumarpujari@gmail.com';
   const contactEmail = escapeHtml(contactEmailRaw);
+  const whatsappUrl = (process.env.WHATSAPP_GROUP_URL || '').trim();
   const { rosterHtml, rosterText } = buildRosterData(registration);
 
   const subject = `Registration Confirmed – Mega Project Expo 2.0 | Team ${registration.teamName}`;
@@ -206,6 +229,7 @@ const buildEmailContent = (registration, recipient) => {
     badgeStyle: 'background:#fef3c7;color:#92400e;',
     badgeLabel: 'Pending Verification',
     rosterHtml,
+    whatsappUrl,
     footerNoteHtml: `Please save your <strong>UTR number (${utr})</strong> for reference. If you have any questions, contact us at <a href="mailto:${contactEmail}" style="color:#0b2253;font-weight:600;">${contactEmail}</a>.`,
   });
 
@@ -224,6 +248,7 @@ const buildEmailContent = (registration, recipient) => {
     '',
     'Team Roster:',
     rosterText,
+    ...(whatsappUrl ? ['', `Join Official WhatsApp Group: ${whatsappUrl}`] : []),
     '',
     `Please keep your UTR number (${registration.transactionId}) for reference.`,
     `Questions? Contact ${contactEmailRaw}`,
@@ -310,6 +335,7 @@ const buildStatusEmailContent = (registration, recipient, paymentStatus) => {
     : `Payment Verification Issue – Mega Project Expo 2.0 | Team ${registration.teamName}`;
 
   const badgeLabel = isVerified ? 'Payment Verified' : 'Payment Rejected';
+  const whatsappUrl = isVerified ? (process.env.WHATSAPP_GROUP_URL || '').trim() : '';
 
   const htmlContent = renderEmailShell({
     headerSubtitle: isVerified
@@ -331,6 +357,7 @@ const buildStatusEmailContent = (registration, recipient, paymentStatus) => {
       : 'background:#fee2e2;color:#991b1b;',
     badgeLabel,
     rosterHtml,
+    whatsappUrl,
     footerNoteHtml: isVerified
       ? `Please keep this email and your <strong>UTR number (${utr})</strong> handy for event-day check-in. Questions? Contact us at <a href="mailto:${contactEmail}" style="color:#0b2253;font-weight:600;">${contactEmail}</a>.`
       : `Please <strong>do not pay again before checking with us</strong>. Reply or email <a href="mailto:${contactEmail}" style="color:#0b2253;font-weight:600;">${contactEmail}</a> with your team name (<strong>${teamName}</strong>), UTR (<strong>${utr}</strong>), and payment proof so we can resolve this quickly.`,
@@ -352,6 +379,7 @@ const buildStatusEmailContent = (registration, recipient, paymentStatus) => {
     '',
     'Team Roster:',
     rosterText,
+    ...(whatsappUrl ? ['', `Join Official WhatsApp Group: ${whatsappUrl}`] : []),
     '',
     isVerified
       ? `Please keep this email and your UTR number (${registration.transactionId}) for check-in. Questions? Contact ${contactEmailRaw}`

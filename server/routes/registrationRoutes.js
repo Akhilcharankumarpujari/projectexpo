@@ -8,6 +8,7 @@ import {
   validateTeamName,
 } from '../utils/validation.js';
 import { sendRegistrationEmails } from '../utils/email.js';
+import { createJoinToken, verifyJoinToken } from '../utils/joinToken.js';
 
 const router = express.Router();
 
@@ -31,6 +32,17 @@ const registerLimiter = rateLimit({
   message: {
     success: false,
     message: 'Too many registration attempts from this IP. Please try again in 15 minutes.',
+  },
+});
+
+const joinVerifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many verification attempts. Please wait a few minutes and try again.',
   },
 });
 
@@ -180,9 +192,12 @@ router.post('/register', registerLimiter, (req, res, next) => {
         await emailPromise;
       }
 
+      const joinToken = createJoinToken(registration._id);
+
       return res.status(201).json({
         success: true,
         message: 'Registration submitted successfully! Your payment is under verification.',
+        joinToken,
         registration: {
           id: registration._id,
           teamName: registration.teamName,
@@ -218,6 +233,75 @@ router.post('/register', registerLimiter, (req, res, next) => {
       return next(err);
     }
   });
+});
+
+// Verify registration before revealing the official WhatsApp group invite link
+router.post('/join/verify', joinVerifyLimiter, async (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+
+  try {
+    const rawToken = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+    const whatsappUrl = (process.env.WHATSAPP_GROUP_URL || '').trim();
+    let registration = null;
+    let issuedToken = rawToken || null;
+
+    if (rawToken) {
+      const payload = verifyJoinToken(rawToken);
+      if (!payload) {
+        return res.status(403).json({
+          success: false,
+          message: 'Your join link has expired or is invalid. Verify using your Team Name and UTR below.',
+        });
+      }
+      registration = await Registration.findById(payload.id)
+        .select('teamName totalMembers paymentStatus')
+        .lean();
+    } else {
+      const nameCheck = validateTeamName(req.body?.teamName);
+      const utr = typeof req.body?.transactionId === 'string'
+        ? req.body.transactionId.replace(/\D/g, '')
+        : '';
+
+      if (!nameCheck.isValid) {
+        return res.status(400).json({ success: false, message: nameCheck.message });
+      }
+      if (!/^\d{12}$/.test(utr)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Enter the exact 12-digit numeric Transaction ID (UTR).',
+        });
+      }
+
+      registration = await Registration.findOne({
+        teamNameNormalized: nameCheck.teamNameNormalized,
+        transactionId: utr,
+      })
+        .select('teamName totalMembers paymentStatus')
+        .lean();
+
+      if (registration) {
+        issuedToken = createJoinToken(registration._id);
+      }
+    }
+
+    if (!registration) {
+      return res.status(403).json({
+        success: false,
+        message: 'No matching registration found. Please register your team first or double-check your Team Name and UTR.',
+      });
+    }
+
+    return res.json({
+      success: true,
+      joinToken: issuedToken,
+      teamName: registration.teamName,
+      totalMembers: registration.totalMembers,
+      paymentStatus: registration.paymentStatus,
+      whatsappUrl,
+    });
+  } catch (err) {
+    return next(err);
+  }
 });
 
 export default router;
