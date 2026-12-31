@@ -117,7 +117,7 @@ export function GalleryMarquee() {
               aria-label="Close lightbox"
               className="absolute right-3 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full bg-navy/85 text-white transition-colors hover:bg-navy"
             >
-              <X className="h-4.5 w-4.5" />
+              <X className="h-[18px] w-[18px]" />
             </button>
 
             <div className="relative aspect-[16/10] w-full bg-navy">

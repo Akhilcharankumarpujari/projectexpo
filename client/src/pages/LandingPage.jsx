@@ -34,6 +34,7 @@ import {
   ScrollVelocityRow,
 } from '../components/ui/scroll-based-velocity';
 import { RippleButtonShader, NAVY_BUTTON_SHADER } from '../components/ui/ripple-button-shader';
+import { Meteors } from '../components/ui/meteors';
 import { useScrollReveal } from '../hooks/useReveal';
 import { NumberTicker } from '../components/ui/number-ticker';
 import { Highlighter } from '../components/ui/highlighter';
@@ -844,37 +845,46 @@ export function LandingPage() {
               <div
                 ref={reqCtaRef}
                 style={{ transitionDelay: '150ms' }}
-                className={`reveal flex flex-col justify-between rounded-2xl bg-navy p-6 text-white shadow-navy transition-all duration-300 hover:-translate-y-1 ${
+                className={`reveal relative flex flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#06122B] via-[#0B2253] to-[#16367A] p-6 text-white shadow-navy transition-all duration-300 hover:-translate-y-1 ${
                   reqCtaInView ? 'is-visible' : ''
                 }`}
               >
-                <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-gold">
+                <Meteors number={16} className="z-0" />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(ellipse_at_top_left,rgba(6,18,43,0.62)_0%,rgba(6,18,43,0.22)_60%,transparent_100%)]"
+                />
+                <div className="relative z-10">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-gold ring-1 ring-white/15">
                     <Sparkles className="h-3.5 w-3.5" />
                     Early Bird Open
                   </span>
-                  <h3 className="mt-4 text-xl font-extrabold">Ready to Showcase?</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-300">
-                    Complete your team registration in two quick steps with instant UPI payment
+                  <h3 className="mt-4 text-xl font-extrabold text-white [text-shadow:0_2px_8px_rgba(0,0,0,0.4)]">
+                    Ready to Showcase?
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-200 [text-shadow:0_1px_5px_rgba(0,0,0,0.35)]">
+                    Complete your team registration in three quick steps with instant UPI payment
                     verification.
                   </p>
                 </div>
-                <RippleButtonShader
-                  as={Link}
-                  to="/register"
-                  navigateDelay={420}
-                  shader={REGISTER_GOLD_BUTTON_SHADER}
-                  borderRadius={12}
-                  className="group mt-6 inline-flex w-full items-center justify-center rounded-xl border-0 bg-gold px-5 py-3 text-sm font-extrabold text-navy shadow-[0_8px_20px_-8px_rgba(245,158,11,0.55),0_1px_2px_rgba(0,0,0,0.2)] transition-[transform,filter] duration-200 ease-out hover:[filter:brightness(1.06)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold active:opacity-100 motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[.97]"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    Register Your Team
-                    <ArrowRight
-                      aria-hidden="true"
-                      className="h-4 w-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
-                    />
-                  </span>
-                </RippleButtonShader>
+                <div className="relative z-10">
+                  <RippleButtonShader
+                    as={Link}
+                    to="/register"
+                    navigateDelay={420}
+                    shader={REGISTER_GOLD_BUTTON_SHADER}
+                    borderRadius={12}
+                    className="group mt-6 inline-flex w-full items-center justify-center rounded-xl border-0 bg-gold px-5 py-3 text-sm font-extrabold text-navy shadow-[0_8px_20px_-8px_rgba(245,158,11,0.55),0_1px_2px_rgba(0,0,0,0.2)] transition-[transform,filter] duration-200 ease-out hover:[filter:brightness(1.06)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold active:opacity-100 motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[.97]"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      Register Your Team
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="h-4 w-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
+                      />
+                    </span>
+                  </RippleButtonShader>
+                </div>
               </div>
             </div>
           </div>

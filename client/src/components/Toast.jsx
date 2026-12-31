@@ -4,15 +4,15 @@ import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 const STYLES = {
   success: {
     container: 'border-emerald-200 bg-white text-slate-900',
-    icon: <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-emerald-600" />,
+    icon: <CheckCircle2 className="h-[18px] w-[18px] shrink-0 text-emerald-600" />,
   },
   error: {
     container: 'border-red-200 bg-white text-slate-900',
-    icon: <AlertCircle className="h-4.5 w-4.5 shrink-0 text-red-600" />,
+    icon: <AlertCircle className="h-[18px] w-[18px] shrink-0 text-red-600" />,
   },
   info: {
     container: 'border-slate-200 bg-white text-slate-900',
-    icon: <Info className="h-4.5 w-4.5 shrink-0 text-navy" />,
+    icon: <Info className="h-[18px] w-[18px] shrink-0 text-navy" />,
   },
 };
 

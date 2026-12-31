@@ -12,6 +12,7 @@ import {
   CONTACT_PHONE,
   EVENT_DATE_DISPLAY,
 } from '../config/env';
+import { Meteors } from './ui/meteors';
 
 const QUICK_LINKS = [
   { label: 'Event Home', href: '/#top' },
@@ -22,14 +23,19 @@ const QUICK_LINKS = [
 
 export function Footer() {
   return (
-    <footer className="relative mt-auto bg-navy text-white">
+    <footer className="relative mt-auto overflow-hidden bg-gradient-to-br from-[#06122B] via-[#0B2253] to-[#16367A] text-white">
+      <Meteors number={22} className="z-0" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(ellipse_at_center,rgba(6,18,43,0.55)_0%,rgba(6,18,43,0.25)_70%,transparent_100%)]"
+      />
       {/* Subtle gold top accent line */}
       <div
         aria-hidden="true"
-        className="h-px w-full bg-gradient-to-r from-transparent via-gold/60 to-transparent"
+        className="relative z-10 h-px w-full bg-gradient-to-r from-transparent via-gold/60 to-transparent"
       />
 
-      <div className="mx-auto max-w-6xl px-4 pb-8 pt-10 sm:px-6 sm:pb-10 sm:pt-12">
+      <div className="relative z-10 mx-auto max-w-6xl px-4 pb-8 pt-10 sm:px-6 sm:pb-10 sm:pt-12">
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-12 lg:gap-10">
           {/* Brand & Event Info */}
           <div className="sm:col-span-2 lg:col-span-5">

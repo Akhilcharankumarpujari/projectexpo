@@ -473,7 +473,7 @@ export function AdminPage() {
                 className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-card sm:gap-3.5 sm:p-5"
               >
                 <div className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11 ${card.tone}`}>
-                  <Icon className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
+                  <Icon className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
                 </div>
                 <div className="min-w-0">
                   <p className="tabular-nums text-2xl font-extrabold leading-tight text-navy sm:text-3xl">

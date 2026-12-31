@@ -12,6 +12,7 @@ import {
   ExternalLink,
   ImagePlus,
   Loader2,
+  MessageCircle,
   RefreshCw,
   ShieldCheck,
   Smartphone,
@@ -23,6 +24,7 @@ import { Footer } from '../components/Footer';
 import { Toast } from '../components/Toast';
 import { RippleButtonShader, NAVY_BUTTON_SHADER } from '../components/ui/ripple-button-shader';
 import { Confetti } from '../components/ui/confetti';
+import { Meteors } from '../components/ui/meteors';
 import {
   ORIGINAL_FEE,
   REGISTRATION_FEE,
@@ -91,66 +93,99 @@ function FieldError({ message, shakeKey }) {
 function Stepper({ currentStep }) {
   if (currentStep === 3) return null;
   const steps = [
-    { id: 1, title: 'Step 1: Team Details', short: 'Team Details' },
-    { id: 2, title: 'Step 2: UPI Payment', short: 'UPI Payment' },
+    { id: 1, title: 'Team Details', short: 'Details' },
+    { id: 2, title: 'UPI Payment', short: 'Payment' },
+    { id: 3, title: 'Join WhatsApp', short: 'WhatsApp' },
   ];
 
   return (
-    <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-card sm:mb-8 sm:px-6 sm:py-5">
-      <div className="flex items-center justify-between gap-3">
-        {steps.map((step, idx) => {
+    <div className="mb-5 rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-card sm:mb-8 sm:px-8 sm:py-5">
+      <div className="grid grid-cols-[auto_1fr_auto_1fr_auto] items-center">
+        {steps.flatMap((step, idx) => {
           const isCompleted = currentStep > step.id;
           const isActive = currentStep === step.id;
-          return (
-            <div key={step.id} className="flex flex-1 items-center gap-3">
-              <div className="flex items-center gap-2.5">
-                <div
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-extrabold transition-all duration-300 ${
-                    isCompleted
-                      ? 'scale-100 bg-emerald-600 text-white shadow-sm'
-                      : isActive
-                        ? 'scale-105 bg-navy text-white ring-4 ring-navy/15'
-                        : 'scale-95 bg-slate-100 text-slate-400'
-                  }`}
-                >
-                  {isCompleted ? <Check className="h-4.5 w-4.5 animate-pop-bounce" /> : step.id}
-                </div>
-                <div className="min-w-0">
-                  <p
-                    className={`hidden text-sm font-bold transition-colors duration-300 sm:block ${
-                      isActive || isCompleted ? 'text-navy' : 'text-slate-400'
-                    }`}
-                  >
-                    {step.title}
-                  </p>
-                  <p
-                    className={`text-xs font-bold transition-colors duration-300 sm:hidden ${
-                      isActive || isCompleted ? 'text-navy' : 'text-slate-400'
-                    }`}
-                  >
-                    {step.short}
-                  </p>
-                </div>
+          const circle = (
+            <div key={`c-${step.id}`} className="flex flex-col items-center gap-1.5">
+              <div
+                className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-extrabold transition-all duration-300 sm:h-9 sm:w-9 sm:text-sm ${
+                  isCompleted
+                    ? 'scale-100 bg-emerald-600 text-white shadow-sm'
+                    : isActive
+                      ? 'scale-105 bg-navy text-white ring-4 ring-navy/15'
+                      : 'scale-95 bg-slate-100 text-slate-400'
+                }`}
+              >
+                {isCompleted ? (
+                  <Check className="h-[18px] w-[18px] animate-pop-bounce" strokeWidth={2.8} />
+                ) : (
+                  step.id
+                )}
               </div>
-              {idx === 0 && (
-                <div className="mx-2 h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
-                  <div
-                    className={`h-full rounded-full bg-gradient-to-r from-navy to-[#6D28D9] transition-all duration-500 ease-out ${
-                      currentStep >= 2 ? 'w-full' : 'w-0'
-                    }`}
-                  />
-                </div>
-              )}
+              <span
+                className={`whitespace-nowrap text-[11px] font-bold transition-colors duration-300 sm:text-xs ${
+                  isActive || isCompleted ? 'text-navy' : 'text-slate-400'
+                }`}
+              >
+                <span className="hidden sm:inline">{step.title}</span>
+                <span className="sm:hidden">{step.short}</span>
+              </span>
             </div>
           );
+          if (idx === steps.length - 1) return [circle];
+          return [
+            circle,
+            <div
+              key={`line-${step.id}`}
+              className="mx-2 mb-5 h-1 overflow-hidden rounded-full bg-slate-100 sm:mx-3 sm:h-1.5"
+            >
+              <div
+                className={`h-full rounded-full bg-gradient-to-r from-navy to-[#6D28D9] transition-all duration-500 ease-out ${
+                  currentStep > step.id ? 'w-full' : 'w-0'
+                }`}
+              />
+            </div>,
+          ];
         })}
       </div>
     </div>
   );
 }
 
+const DEV_PREVIEW_RECORD = import.meta.env.DEV
+  ? {
+      teamName: 'Sample Team Preview',
+      totalMembers: 2,
+      amountPaid: REGISTRATION_FEE,
+      transactionId: '123456789012',
+      paymentStatus: 'Pending',
+      createdAt: new Date().toISOString(),
+      teamLead: {
+        name: 'Preview Lead',
+        rollNo: '23981A0401',
+        email: 'lead@college.edu',
+        phone: '9876543210',
+        year: '3rd Year',
+        collegeName: 'Raghu Engineering College',
+      },
+      teammates: [
+        {
+          name: 'Preview Member 2',
+          phone: '9876543211',
+          email: 'member2@college.edu',
+          year: '3rd Year',
+          collegeName: 'Raghu Engineering College',
+        },
+      ],
+    }
+  : null;
+
+const isDevConfirmedPreview = () =>
+  import.meta.env.DEV &&
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('preview') === 'confirmed';
+
 export function RegisterPage() {
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(() => (isDevConfirmedPreview() ? 3 : 1));
   const [stepDirection, setStepDirection] = useState('forward');
   const [shakeNonce, setShakeNonce] = useState(0);
   const [toast, setToast] = useState(null);
@@ -194,7 +229,9 @@ export function RegisterPage() {
   const [generatedQrUrl, setGeneratedQrUrl] = useState('');
 
   // Step 3 confirmation state
-  const [submittedRecord, setSubmittedRecord] = useState(null);
+  const [submittedRecord, setSubmittedRecord] = useState(() =>
+    isDevConfirmedPreview() ? DEV_PREVIEW_RECORD : null
+  );
   const confettiRef = useRef(null);
 
   useEffect(() => {
@@ -586,6 +623,9 @@ export function RegisterPage() {
         throw new Error(data.message || 'Unable to submit registration. Please try again.');
       }
 
+      if (data.joinToken) {
+        sessionStorage.setItem('mpe2_join_token', data.joinToken);
+      }
       setSubmittedRecord(data.registration);
       setStep(3);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -657,14 +697,14 @@ export function RegisterPage() {
         </div>
       </header>
 
-      <main className="animate-page-enter mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
+      <main className="animate-page-enter mx-auto w-full max-w-4xl flex-1 px-3 py-3 sm:px-6 sm:py-8">
         {step !== 3 && (
           <div className="mb-5 sm:mb-6">
             <h1 className="text-2xl font-extrabold tracking-tight text-navy sm:text-3xl">
               Team Registration
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Complete your Mega Project Expo 2.0 entry in two quick steps.
+              Complete your Mega Project Expo 2.0 entry in three quick steps.
             </p>
           </div>
         )}
@@ -685,7 +725,7 @@ export function RegisterPage() {
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card sm:p-7">
               <div className="mb-5 flex items-center gap-2.5">
                 <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-navy-soft text-navy">
-                  <Users className="h-4.5 w-4.5" />
+                  <Users className="h-[18px] w-[18px]" />
                 </div>
                 <div>
                   <h2 className="text-base font-bold text-navy">Team Information</h2>
@@ -803,7 +843,7 @@ export function RegisterPage() {
               <div className="mb-5 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gold-soft text-gold-dark">
-                    <User className="h-4.5 w-4.5" />
+                    <User className="h-[18px] w-[18px]" />
                   </div>
                   <div>
                     <h2 className="text-base font-bold text-navy">Team Lead (Member 1)</h2>
@@ -1091,13 +1131,13 @@ export function RegisterPage() {
                 <span className="inline-flex items-center gap-2">
                   {teamNameStatus === 'checking' ? (
                     <>
-                      <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                      <Loader2 className="h-[18px] w-[18px] animate-spin" />
                       Checking Team Name...
                     </>
                   ) : (
                     <>
                       Proceed to Payment
-                      <ArrowRight className="h-4.5 w-4.5 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
+                      <ArrowRight className="h-[18px] w-[18px] motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
                     </>
                   )}
                 </span>
@@ -1160,7 +1200,7 @@ export function RegisterPage() {
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card sm:p-6">
                 <div className="mb-4 flex items-center gap-2.5">
                   <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-navy-soft text-navy">
-                    <Smartphone className="h-4.5 w-4.5" />
+                    <Smartphone className="h-[18px] w-[18px]" />
                   </div>
                   <div>
                     <h2 className="text-base font-bold text-navy">Scan &amp; Pay via UPI</h2>
@@ -1244,7 +1284,7 @@ export function RegisterPage() {
                 <div className="space-y-5">
                   <div className="flex items-center gap-2.5">
                     <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gold-soft text-gold-dark">
-                      <ShieldCheck className="h-4.5 w-4.5" />
+                      <ShieldCheck className="h-[18px] w-[18px]" />
                     </div>
                     <div>
                       <h2 className="text-base font-bold text-navy">Upload Payment Proof</h2>
@@ -1441,71 +1481,78 @@ export function RegisterPage() {
                     origin: { x: 0.5, y: 0.6 },
                   })
                 }
-                className="relative overflow-hidden bg-navy px-6 py-8 text-center text-white sm:px-8 sm:py-10"
+                className="relative overflow-hidden bg-gradient-to-br from-[#06122B] via-[#0B2253] to-[#16367A] px-4 py-6 text-center text-white sm:px-8 sm:py-9"
               >
+                <Meteors number={24} className="z-0" />
+                {/* Soft center radial scrim keeps text crisp when meteors pass behind */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(ellipse_at_center,rgba(6,18,43,0.68)_0%,rgba(6,18,43,0.22)_62%,transparent_100%)]"
+                />
                 <Confetti
                   ref={confettiRef}
+                  colors={['#F59E0B', '#FDE68A', '#A78BFA', '#EC4899', '#10B981', '#38BDF8', '#FFFFFF']}
                   className="absolute inset-0 z-10 h-full w-full"
                 />
                 <div className="relative z-20">
-                  <div className="animate-pop-bounce mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg ring-4 ring-emerald-400/30">
-                    <Check className="h-9 w-9" strokeWidth={3} />
+                  <div className="animate-pop-bounce mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg ring-4 ring-emerald-400/30 sm:h-14 sm:w-14">
+                    <Check className="h-6 w-6 sm:h-7 sm:w-7" strokeWidth={3} />
                   </div>
-                  <span className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-gold-soft px-3.5 py-1 text-xs font-extrabold text-gold-dark">
+                  <span className="mt-3 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FEF3C7] px-3 py-1 text-[11px] font-extrabold text-[#92400E] shadow-sm sm:px-3.5 sm:text-xs">
                     Registration Submitted • Under Verification
                   </span>
-                  <h1 className="mt-3 text-2xl font-extrabold sm:text-3xl">
+                  <h1 className="mt-2.5 text-xl font-extrabold leading-tight text-white [text-shadow:0_2px_10px_rgba(0,0,0,0.45)] sm:text-2xl">
                     You&apos;re Registered for Expo 2.0!
                   </h1>
-                  <p className="mt-2 text-sm text-slate-300">
+                  <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-200 [text-shadow:0_1px_6px_rgba(0,0,0,0.4)] sm:text-sm">
                     Save your UTR number below. Our team will verify your payment screenshot shortly.
                   </p>
                 </div>
               </div>
 
-              <div className="p-5 sm:p-8">
-                <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-canvas p-5 sm:grid-cols-2">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="p-4 sm:p-7">
+                <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 rounded-2xl border border-slate-200 bg-canvas p-3.5 sm:gap-4 sm:p-5">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:text-[11px]">
                       Team Name
                     </p>
-                    <p className="mt-0.5 text-base font-extrabold text-navy">
+                    <p className="mt-0.5 truncate text-sm font-extrabold text-navy sm:text-base">
                       {submittedRecord.teamName}
                     </p>
                   </div>
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:text-[11px]">
                       UTR Number
                     </p>
-                    <p className="mt-0.5 font-mono text-base font-extrabold tabular-nums text-navy">
+                    <p className="mt-0.5 font-mono text-sm font-extrabold tabular-nums text-navy sm:text-base">
                       {submittedRecord.transactionId}
                     </p>
                   </div>
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:text-[11px]">
                       Amount Paid
                     </p>
-                    <p className="mt-0.5 text-sm font-bold text-slate-800">
+                    <p className="mt-0.5 text-xs font-bold text-slate-800 sm:text-sm">
                       ₹{submittedRecord.amountPaid} ({submittedRecord.totalMembers}{' '}
                       {submittedRecord.totalMembers === 1 ? 'Member' : 'Members'})
                     </p>
                   </div>
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:text-[11px]">
                       Submitted At (IST)
                     </p>
-                    <p className="mt-0.5 text-sm font-bold text-slate-800">
+                    <p className="mt-0.5 text-xs font-bold text-slate-800 sm:text-sm">
                       {formatIST(submittedRecord.createdAt)}
                     </p>
                   </div>
                 </div>
 
-                <div className="mt-6">
-                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                <div className="mt-4 sm:mt-5">
+                  <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 sm:text-xs">
                     Team Roster
                   </h2>
-                  <ul className="mt-3 divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
-                    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3">
+                  <ul className="mt-2 divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+                    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3.5 py-2.5 sm:px-4 sm:py-3">
                       <div>
                         <p className="text-sm font-bold text-navy">
                           {submittedRecord.teamLead?.name}{' '}
@@ -1525,7 +1572,7 @@ export function RegisterPage() {
                     {submittedRecord.teammates?.map((member, idx) => (
                       <li
                         key={`${member.email}-${idx}`}
-                        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3"
+                        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3.5 py-2.5 sm:px-4 sm:py-3"
                       >
                         <div>
                           <p className="text-sm font-bold text-slate-800">{member.name}</p>
@@ -1537,21 +1584,32 @@ export function RegisterPage() {
                   </ul>
                 </div>
 
-                <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+                <div className="mt-4 space-y-2.5 sm:mt-6 sm:space-y-3">
                   <Link
-                    to="/"
-                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-navy px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-navy-hover"
+                    to={isDevConfirmedPreview() ? '/join?preview=1' : '/join'}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#16A34A] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#15803D] sm:py-3.5 sm:text-base"
                   >
-                    <ArrowLeft className="h-4 w-4" />
-                    Back to Event Home
+                    <MessageCircle className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
+                    Step 3: Join WhatsApp Group
+                    <ArrowRight className="h-4 w-4" />
                   </Link>
-                  <button
-                    type="button"
-                    onClick={resetForNewTeam}
-                    className="inline-flex flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-navy transition-colors hover:bg-slate-50"
-                  >
-                    Register Another Team
-                  </button>
+
+                  <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                    <Link
+                      to="/"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-navy px-3 py-2.5 text-xs font-bold text-white transition-colors hover:bg-navy-hover sm:gap-2 sm:px-5 sm:py-3 sm:text-sm"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                      Event Home
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={resetForNewTeam}
+                      className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-navy transition-colors hover:bg-slate-50 sm:px-5 sm:py-3 sm:text-sm"
+                    >
+                      Another Team
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
