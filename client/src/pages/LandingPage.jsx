@@ -25,6 +25,8 @@ import {
   BrainCircuit,
 } from 'lucide-react';
 import { ExpoTitle } from '../components/BrandMark';
+import { AuroraText } from '../components/ui/aurora-text';
+import { RetroGrid } from '../components/ui/retro-grid';
 import { CountdownTimer } from '../components/CountdownTimer';
 import { GalleryMarquee } from '../components/GalleryMarquee';
 import { Footer } from '../components/Footer';
@@ -408,11 +410,11 @@ export function LandingPage() {
                 alt="Raghu Engineering College"
                 className="h-8 w-8 shrink-0 object-contain sm:h-9 sm:w-9"
               />
-              <span className="inline-flex items-center gap-1.5 text-sm font-extrabold tracking-tight text-navy sm:hidden">
+              <span className="inline-flex items-center gap-1 text-sm font-extrabold tracking-tight text-navy sm:hidden">
                 EXPO
-                <span className="rounded bg-gold-soft px-1.5 py-0.5 text-[11px] font-extrabold text-gold-dark ring-1 ring-gold-border/70">
+                <AuroraText className="text-[1.15em] font-extrabold leading-none">
                   2.0
-                </span>
+                </AuroraText>
               </span>
               <span className="hidden sm:inline-flex">
                 <ExpoTitle size="compact" className="text-sm lg:text-base" />
@@ -494,13 +496,14 @@ export function LandingPage() {
 
       <main id="top" className="flex-1">
         {/* Hero Section */}
-        <section className="hero-grid-bg relative overflow-hidden border-b border-slate-200/80 pb-16 pt-4 sm:pb-24 sm:pt-10">
+        <section className="relative overflow-hidden border-b border-slate-200/80 bg-white pb-16 pt-4 sm:pb-24 sm:pt-10">
+          <RetroGrid angle={65} cellSize={56} opacity={0.55} lightLineColor="rgba(11, 34, 83, 0.27)" />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-28 left-1/2 h-[380px] w-[820px] -translate-x-1/2 bg-[radial-gradient(ellipse_at_center,rgba(254,243,199,0.72)_0%,rgba(232,238,249,0.45)_45%,transparent_72%)]"
+            className="pointer-events-none absolute -top-28 left-1/2 h-[380px] w-[820px] -translate-x-1/2 bg-[radial-gradient(ellipse_at_center,rgba(254,243,199,0.68)_0%,rgba(232,238,249,0.38)_45%,transparent_72%)]"
           />
 
-          <div className="relative mx-auto max-w-5xl px-4 text-center sm:px-6">
+          <div className="relative z-10 mx-auto max-w-5xl px-4 text-center sm:px-6">
             {/* Official Logo Strip (matching event poster) */}
             <div className="mb-4 flex justify-center sm:mb-7">
               <div className="inline-flex flex-nowrap items-center justify-center gap-3 rounded-2xl border border-slate-200/90 bg-white px-3 py-2.5 shadow-card sm:gap-0 sm:px-6 sm:py-4 md:px-7">

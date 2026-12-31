@@ -1,5 +1,6 @@
 import { Settings } from 'lucide-react';
 import { TextAnimate } from './ui/text-animate';
+import { AuroraText } from './ui/aurora-text';
 
 /**
  * Event title with a subtle slowly rotating gear replacing the "O" in PROJECT.
@@ -26,9 +27,9 @@ export function ExpoTitle({
         />
         <span className="sr-only">O</span>
         <span>JECT EXPO</span>
-        <span className="ml-0.5 rounded bg-gold-soft px-1.5 py-0.5 text-[0.72em] font-extrabold text-gold-dark ring-1 ring-gold-border/70">
+        <AuroraText className="ml-0.5 text-[1.12em] font-extrabold leading-none">
           2.0
-        </span>
+        </AuroraText>
       </span>
     );
   }
@@ -50,8 +51,19 @@ export function ExpoTitle({
       <span className="block sm:inline">
         {' '}
         EXPO{' '}
-        <span className="ml-1 inline-flex -rotate-3 items-center rounded-2xl border-2 border-[#7C3AED] bg-white px-3 py-0.5 align-middle text-[0.72em] font-extrabold text-[#6D28D9] shadow-sm sm:px-4">
-          2.0
+        <span
+          className="animate-aurora ml-1 inline-flex -rotate-3 items-center rounded-2xl bg-[length:200%_auto] p-[2.5px] align-middle shadow-sm"
+          style={{
+            backgroundImage:
+              'linear-gradient(135deg, #FF0080, #7928CA, #0070F3, #38BDF8, #FF0080)',
+            animationDuration: '2.7s',
+          }}
+        >
+          <span className="inline-flex items-center rounded-[13px] bg-white px-3 py-0.5 text-[0.78em] font-black sm:px-4">
+            <AuroraText speed={2.2} className="leading-none tracking-tight">
+              2.0
+            </AuroraText>
+          </span>
         </span>
       </span>
     </>
