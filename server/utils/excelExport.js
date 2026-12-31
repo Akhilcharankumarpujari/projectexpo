@@ -26,6 +26,7 @@ export const buildRegistrationsWorkbook = async (registrations) => {
 
   const columns = [
     { header: 'S.No', key: 'sno', width: 7 },
+    { header: 'Team ID', key: 'teamId', width: 14 },
     { header: 'Team Name', key: 'teamName', width: 24 },
     { header: 'Total Members', key: 'totalMembers', width: 14 },
     { header: 'Status', key: 'paymentStatus', width: 13 },
@@ -83,6 +84,7 @@ export const buildRegistrationsWorkbook = async (registrations) => {
 
     const row = sheet.addRow({
       sno: idx + 1,
+      teamId: reg.teamId || '—',
       teamName: reg.teamName,
       totalMembers: reg.totalMembers,
       paymentStatus: reg.paymentStatus,
@@ -120,7 +122,7 @@ export const buildRegistrationsWorkbook = async (registrations) => {
 
     row.height = 22;
     row.eachCell((cell, colNumber) => {
-      cell.alignment = { vertical: 'middle', horizontal: colNumber <= 6 ? 'center' : 'left' };
+      cell.alignment = { vertical: 'middle', horizontal: colNumber <= 7 ? 'center' : 'left' };
       cell.border = {
         bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
       };

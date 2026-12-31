@@ -14,6 +14,13 @@ const teammateSchema = new mongoose.Schema(
 
 const registrationSchema = new mongoose.Schema(
   {
+    teamId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      trim: true,
+      uppercase: true,
+    },
     teamName: {
       type: String,
       required: true,

@@ -493,7 +493,7 @@ export function AdminPage() {
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
-                placeholder="Search team name, roll no, or UTR..."
+                placeholder="Search ID, team, roll no, or UTR..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="form-input pl-10"
@@ -575,6 +575,11 @@ export function AdminPage() {
                     return (
                       <tr key={reg._id} className="transition-colors hover:bg-slate-50/70">
                         <td className="px-4 py-4 align-top">
+                          {reg.teamId && (
+                            <span className="mb-1 inline-block rounded bg-navy-soft px-1.5 py-0.5 font-mono text-[10px] font-extrabold tracking-wide text-navy">
+                              {reg.teamId}
+                            </span>
+                          )}
                           <p className="font-bold text-navy">{reg.teamName}</p>
                           <p className="mt-0.5 text-[11px] text-slate-500">
                             {formatIST(reg.createdAt)}
@@ -689,7 +694,14 @@ export function AdminPage() {
           >
             <div className="sticky top-0 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4">
               <div>
-                <h2 className="text-lg font-extrabold text-navy">{teamModal.teamName}</h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  {teamModal.teamId && (
+                    <span className="rounded-md bg-navy px-2 py-0.5 font-mono text-xs font-extrabold tracking-wide text-gold">
+                      {teamModal.teamId}
+                    </span>
+                  )}
+                  <h2 className="text-lg font-extrabold text-navy">{teamModal.teamName}</h2>
+                </div>
                 <p className="text-xs text-slate-500">
                   {teamModal.totalMembers} {teamModal.totalMembers === 1 ? 'Member' : 'Members'} •
                   UTR: <span className="font-mono font-bold">{teamModal.transactionId}</span>

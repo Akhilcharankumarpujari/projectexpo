@@ -31,6 +31,7 @@ const buildFilterQuery = ({ search, status }) => {
   if (search && typeof search === 'string' && search.trim()) {
     const regex = new RegExp(escapeRegex(search.trim()), 'i');
     query.$or = [
+      { teamId: regex },
       { teamName: regex },
       { 'teamLead.rollNo': regex },
       { 'teamLead.name': regex },

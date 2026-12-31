@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Copy,
   ExternalLink,
   Loader2,
   Lock,
@@ -36,10 +37,12 @@ export function JoinPage() {
   const [teamName, setTeamName] = useState('');
   const [transactionId, setTransactionId] = useState('');
   const [verifyingForm, setVerifyingForm] = useState(false);
+  const [copiedId, setCopiedId] = useState(false);
 
   useEffect(() => {
     if (isDevPreview()) {
       setTeamInfo({
+        teamId: 'EXPO2-001',
         teamName: 'Sample Team Preview',
         totalMembers: 2,
         paymentStatus: 'Pending',
@@ -78,6 +81,7 @@ export function JoinPage() {
           sessionStorage.setItem(JOIN_TOKEN_STORAGE_KEY, data.joinToken);
         }
         setTeamInfo({
+          teamId: data.teamId || '',
           teamName: data.teamName,
           totalMembers: data.totalMembers,
           paymentStatus: data.paymentStatus,
@@ -129,6 +133,7 @@ export function JoinPage() {
         sessionStorage.setItem(JOIN_TOKEN_STORAGE_KEY, data.joinToken);
       }
       setTeamInfo({
+        teamId: data.teamId || '',
         teamName: data.teamName,
         totalMembers: data.totalMembers,
         paymentStatus: data.paymentStatus,
@@ -251,6 +256,44 @@ export function JoinPage() {
             </div>
 
             <div className="p-4 sm:p-7">
+              {teamInfo.teamId && (
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gold-border bg-gold-soft/70 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-gold-dark sm:text-[11px]">
+                      Your Unique Team ID
+                    </p>
+                    <p className="mt-0.5 font-mono text-lg font-extrabold tracking-wide text-navy sm:text-xl">
+                      {teamInfo.teamId}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(teamInfo.teamId);
+                      } catch {
+                        // ignore clipboard denial
+                      }
+                      setCopiedId(true);
+                      setTimeout(() => setCopiedId(false), 1800);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-navy/15 bg-white px-3 py-2 text-xs font-bold text-navy shadow-sm transition-colors hover:bg-slate-50"
+                  >
+                    {copiedId ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        Copy ID
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+
               <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-canvas px-4 py-3 text-xs sm:text-sm">
                 <span className="inline-flex items-center gap-2 font-bold text-navy">
                   <Users className="h-4 w-4 text-navy/70" />

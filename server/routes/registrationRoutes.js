@@ -1,6 +1,7 @@
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import Registration from '../models/Registration.js';
+import { getNextTeamId } from '../models/Counter.js';
 import { uploadScreenshot } from '../middleware/upload.js';
 import {
   DUPLICATE_TEAM_NAME_MESSAGE,
@@ -169,8 +170,10 @@ router.post('/register', registerLimiter, (req, res, next) => {
 
       const configuredFee = Number(process.env.REGISTRATION_FEE);
       const amountPaid = Number.isFinite(configuredFee) && configuredFee > 0 ? configuredFee : 450;
+      const teamId = await getNextTeamId();
 
       const registration = await Registration.create({
+        teamId,
         teamName: data.teamName,
         teamNameNormalized: data.teamNameNormalized,
         totalMembers: data.totalMembers,
@@ -200,6 +203,7 @@ router.post('/register', registerLimiter, (req, res, next) => {
         joinToken,
         registration: {
           id: registration._id,
+          teamId: registration.teamId,
           teamName: registration.teamName,
           totalMembers: registration.totalMembers,
           teamLead: registration.teamLead,
@@ -254,7 +258,7 @@ router.post('/join/verify', joinVerifyLimiter, async (req, res, next) => {
         });
       }
       registration = await Registration.findById(payload.id)
-        .select('teamName totalMembers paymentStatus')
+        .select('teamId teamName totalMembers paymentStatus')
         .lean();
     } else {
       const nameCheck = validateTeamName(req.body?.teamName);
@@ -276,7 +280,7 @@ router.post('/join/verify', joinVerifyLimiter, async (req, res, next) => {
         teamNameNormalized: nameCheck.teamNameNormalized,
         transactionId: utr,
       })
-        .select('teamName totalMembers paymentStatus')
+        .select('teamId teamName totalMembers paymentStatus')
         .lean();
 
       if (registration) {
@@ -294,6 +298,7 @@ router.post('/join/verify', joinVerifyLimiter, async (req, res, next) => {
     return res.json({
       success: true,
       joinToken: issuedToken,
+      teamId: registration.teamId || '',
       teamName: registration.teamName,
       totalMembers: registration.totalMembers,
       paymentStatus: registration.paymentStatus,

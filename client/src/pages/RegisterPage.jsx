@@ -154,6 +154,7 @@ function Stepper({ currentStep }) {
 
 const DEV_PREVIEW_RECORD = import.meta.env.DEV
   ? {
+      teamId: 'EXPO2-001',
       teamName: 'Sample Team Preview',
       totalMembers: 2,
       amountPaid: REGISTRATION_FEE,
@@ -1536,12 +1537,46 @@ export function RegisterPage() {
                     You&apos;re Registered for Expo 2.0!
                   </h1>
                   <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-200 [text-shadow:0_1px_6px_rgba(0,0,0,0.4)] sm:text-sm">
-                    Save your UTR number below. Our team will verify your payment screenshot shortly.
+                    Save your Team ID and UTR number below. Our team will verify your payment screenshot shortly.
                   </p>
                 </div>
               </div>
 
               <div className="p-4 sm:p-7">
+                {submittedRecord.teamId && (
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gold-border bg-gold-soft/70 px-4 py-3 sm:mb-4">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-gold-dark sm:text-[11px]">
+                        Your Unique Team ID
+                      </p>
+                      <p className="mt-0.5 font-mono text-lg font-extrabold tracking-wide text-navy sm:text-xl">
+                        {submittedRecord.teamId}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(submittedRecord.teamId);
+                          setToast({
+                            type: 'success',
+                            message: `Copied Team ID: ${submittedRecord.teamId}`,
+                          });
+                        } catch {
+                          setToast({
+                            type: 'info',
+                            message: `Team ID: ${submittedRecord.teamId}`,
+                          });
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-navy/15 bg-white px-3 py-2 text-xs font-bold text-navy shadow-sm transition-colors hover:bg-slate-50"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      Copy ID
+                    </button>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 rounded-2xl border border-slate-200 bg-canvas p-3.5 sm:gap-4 sm:p-5">
                   <div className="min-w-0">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:text-[11px]">

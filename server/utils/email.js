@@ -84,6 +84,7 @@ const renderEmailShell = ({
   headerSubtitle,
   recipientName,
   introHtml,
+  teamId = '',
   teamName,
   utr,
   amountLabel,
@@ -150,6 +151,10 @@ const renderEmailShell = ({
                 <p style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#334155;">${introHtml}</p>
 
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;margin-bottom:24px;border-collapse:separate;border-spacing:0;overflow:hidden;">
+                  ${teamId ? `<tr>
+                    <td class="detail-cell" style="padding:13px 16px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Team ID</td>
+                    <td class="detail-val" style="padding:13px 16px;border-bottom:1px solid #e2e8f0;font-size:15px;font-weight:800;color:#0b2253;font-family:monospace;letter-spacing:0.6px;text-align:right;">${teamId}</td>
+                  </tr>` : ''}
                   <tr>
                     <td class="detail-cell" style="padding:13px 16px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Team Name</td>
                     <td class="detail-val" style="padding:13px 16px;border-bottom:1px solid #e2e8f0;font-size:14px;font-weight:700;color:#0b2253;text-align:right;word-break:break-word;">${teamName}</td>
@@ -202,6 +207,7 @@ const renderEmailShell = ({
 };
 
 const buildEmailContent = (registration, recipient) => {
+  const teamId = escapeHtml(registration.teamId || '');
   const teamName = escapeHtml(registration.teamName);
   const recipientName = escapeHtml(recipient.name);
   const utr = escapeHtml(registration.transactionId);
@@ -213,12 +219,14 @@ const buildEmailContent = (registration, recipient) => {
   const whatsappUrl = (process.env.WHATSAPP_GROUP_URL || '').trim();
   const { rosterHtml, rosterText } = buildRosterData(registration);
 
-  const subject = `Registration Confirmed – Mega Project Expo 2.0 | Team ${registration.teamName}`;
+  const subjectSuffix = registration.teamId ? ` (${registration.teamId})` : '';
+  const subject = `Registration Confirmed – Mega Project Expo 2.0 | Team ${registration.teamName}${subjectSuffix}`;
 
   const htmlContent = renderEmailShell({
     headerSubtitle: '23rd February 2027 • Registration Received',
     recipientName,
     introHtml: `You have successfully registered for <strong>Mega Project Expo 2.0</strong> as part of team <strong>${teamName}</strong>. Our organizing team is now verifying your payment screenshot and UTR number.`,
+    teamId,
     teamName,
     utr,
     amountLabel: 'Amount Paid',
@@ -239,6 +247,7 @@ const buildEmailContent = (registration, recipient) => {
     `You have successfully registered for Mega Project Expo 2.0 as part of team "${registration.teamName}".`,
     'Our organizing team is now verifying your payment screenshot and UTR number.',
     '',
+    ...(registration.teamId ? [`Team ID: ${registration.teamId}`] : []),
     `Team Name: ${registration.teamName}`,
     `UTR Number: ${registration.transactionId}`,
     `Amount Paid: INR ${registration.amountPaid} (${registration.totalMembers} member(s))`,
@@ -320,6 +329,7 @@ const dispatchTeamEmails = async (registration, buildContent, logLabel) => {
 
 const buildStatusEmailContent = (registration, recipient, paymentStatus) => {
   const isVerified = paymentStatus === 'Verified';
+  const teamId = escapeHtml(registration.teamId || '');
   const teamName = escapeHtml(registration.teamName);
   const recipientName = escapeHtml(recipient.name);
   const utr = escapeHtml(registration.transactionId);
@@ -330,9 +340,10 @@ const buildStatusEmailContent = (registration, recipient, paymentStatus) => {
   const contactEmail = escapeHtml(contactEmailRaw);
   const { rosterHtml, rosterText } = buildRosterData(registration);
 
+  const subjectSuffix = registration.teamId ? ` (${registration.teamId})` : '';
   const subject = isVerified
-    ? `Payment Verified – Mega Project Expo 2.0 | Team ${registration.teamName}`
-    : `Payment Verification Issue – Mega Project Expo 2.0 | Team ${registration.teamName}`;
+    ? `Payment Verified – Mega Project Expo 2.0 | Team ${registration.teamName}${subjectSuffix}`
+    : `Payment Verification Issue – Mega Project Expo 2.0 | Team ${registration.teamName}${subjectSuffix}`;
 
   const badgeLabel = isVerified ? 'Payment Verified' : 'Payment Rejected';
   const whatsappUrl = isVerified ? (process.env.WHATSAPP_GROUP_URL || '').trim() : '';
@@ -345,6 +356,7 @@ const buildStatusEmailContent = (registration, recipient, paymentStatus) => {
     introHtml: isVerified
       ? `Great news! The payment for team <strong>${teamName}</strong> has been <strong>verified</strong>. Your team's spot for <strong>Mega Project Expo 2.0</strong> on <strong>23rd February 2027</strong> is now confirmed.`
       : `We could not verify the payment screenshot / UTR submitted for team <strong>${teamName}</strong>, so your registration status has been marked as <strong>Rejected</strong>.`,
+    teamId,
     teamName,
     utr,
     amountLabel: 'Amount',
@@ -370,6 +382,7 @@ const buildStatusEmailContent = (registration, recipient, paymentStatus) => {
       ? `Great news! The payment for team "${registration.teamName}" has been VERIFIED. Your spot for Mega Project Expo 2.0 on 23rd February 2027 is confirmed.`
       : `We could not verify the payment screenshot / UTR submitted for team "${registration.teamName}". Your status has been marked as REJECTED.`,
     '',
+    ...(registration.teamId ? [`Team ID: ${registration.teamId}`] : []),
     `Team Name: ${registration.teamName}`,
     `UTR Number: ${registration.transactionId}`,
     `Amount: INR ${registration.amountPaid} (${registration.totalMembers} member(s))`,
