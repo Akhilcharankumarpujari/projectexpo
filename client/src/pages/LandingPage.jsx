@@ -497,7 +497,7 @@ export function LandingPage() {
       <main id="top" className="flex-1">
         {/* Hero Section */}
         <section className="relative overflow-hidden border-b border-slate-200/80 bg-white pb-16 pt-4 sm:pb-24 sm:pt-10">
-          <RetroGrid angle={65} cellSize={56} opacity={0.55} lightLineColor="rgba(11, 34, 83, 0.27)" />
+          <RetroGrid opacity={0.78} lightLineColor="rgba(11, 34, 83, 0.27)" speed={0.42} topOffset={0.24} />
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -top-28 left-1/2 h-[380px] w-[820px] -translate-x-1/2 bg-[radial-gradient(ellipse_at_center,rgba(254,243,199,0.68)_0%,rgba(232,238,249,0.38)_45%,transparent_72%)]"

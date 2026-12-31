@@ -394,26 +394,3 @@
     animation: none;
   }
 }
-
-/* =========================================================
- * Magic UI Retro Grid
- * ========================================================= */
-@keyframes grid {
-  0% {
-    transform: translate3d(0, calc(var(--cell-size, 56px) * -1), 0);
-  }
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-.animate-grid {
-  animation: grid 1.9s linear infinite;
-  will-change: transform;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-grid {
-    animation: none;
-  }
-}
