@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import QRCode from 'qrcode';
 import {
   AlertCircle,
   ArrowLeft,
@@ -29,9 +28,11 @@ import {
   ORIGINAL_FEE,
   REGISTRATION_FEE,
   UPI_ID,
+  UPI_PAYEE_NAME,
   buildApiUrl,
   buildUpiIntentUrl,
 } from '../config/env';
+import { copyText } from '../utils/copyText';
 
 const YEARS = ['1st Year', '2nd Year', '3rd Year', '4th Year'];
 const TEAM_SIZE_LABELS = { 1: 'Solo', 2: 'Duo', 3: 'Trio', 4: 'Squad' };
@@ -100,7 +101,7 @@ function Stepper({ currentStep }) {
   ];
 
   return (
-    <div className="mb-5 rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-card sm:mb-8 sm:px-8 sm:py-5">
+    <div className="mb-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 shadow-card sm:mb-6 sm:px-8 sm:py-5">
       <div className="grid grid-cols-[auto_1fr_auto_1fr_auto] items-center">
         {steps.flatMap((step, idx) => {
           const isCompleted = currentStep > step.id;
@@ -186,14 +187,23 @@ const isDevConfirmedPreview = () =>
   typeof window !== 'undefined' &&
   new URLSearchParams(window.location.search).get('preview') === 'confirmed';
 
+const isDevPaymentPreview = () =>
+  import.meta.env.DEV &&
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('preview') === 'payment';
+
 export function RegisterPage() {
-  const [step, setStep] = useState(() => (isDevConfirmedPreview() ? 3 : 1));
+  const [step, setStep] = useState(() =>
+    isDevConfirmedPreview() ? 3 : isDevPaymentPreview() ? 2 : 1
+  );
   const [stepDirection, setStepDirection] = useState('forward');
   const [shakeNonce, setShakeNonce] = useState(0);
   const [toast, setToast] = useState(null);
 
   // Step 1 form state
-  const [teamName, setTeamName] = useState('');
+  const [teamName, setTeamName] = useState(() =>
+    isDevPaymentPreview() ? 'Sample Team Preview' : ''
+  );
   const [teamNameStatus, setTeamNameStatus] = useState('idle'); // idle | checking | available | taken | invalid | error
   const [teamNameFeedback, setTeamNameFeedback] = useState('');
   const [checkRetryNonce, setCheckRetryNonce] = useState(0);
@@ -226,40 +236,29 @@ export function RegisterPage() {
   const [submitErrorField, setSubmitErrorField] = useState('');
   const fileInputRef = useRef(null);
 
-  // Dynamic UPI QR state (generated purely from VITE_UPI_ID env var — no QR image stored in repo)
-  const upiIntentUrl = useMemo(() => buildUpiIntentUrl(), []);
-  const [generatedQrUrl, setGeneratedQrUrl] = useState('');
+  // Static official PhonePe QR (converted to crisp black-on-white with quiet zone)
+  const activeQrSrc = '/payment-qr.png';
+
+  // Reserved unique Team ID shown during Step 2 payment
+  const [reservedTeamId, setReservedTeamId] = useState(() =>
+    isDevPaymentPreview() ? 'EXPO2-001' : ''
+  );
+  const paymentNote = useMemo(() => {
+    const cleaned = cleanTeamName(teamName);
+    if (reservedTeamId && cleaned) return `${reservedTeamId}: ${cleaned}`;
+    if (reservedTeamId) return reservedTeamId;
+    return cleaned || '';
+  }, [reservedTeamId, teamName]);
+  const upiIntentUrl = useMemo(() => buildUpiIntentUrl(paymentNote), [paymentNote]);
+  const [reservedTeamIdToken, setReservedTeamIdToken] = useState('');
+  const [showMembers, setShowMembers] = useState(false);
+  const [copiedNote, setCopiedNote] = useState(false);
 
   // Step 3 confirmation state
   const [submittedRecord, setSubmittedRecord] = useState(() =>
     isDevConfirmedPreview() ? DEV_PREVIEW_RECORD : null
   );
   const confettiRef = useRef(null);
-
-  useEffect(() => {
-    if (!upiIntentUrl) {
-      setGeneratedQrUrl('');
-      return undefined;
-    }
-    let active = true;
-    QRCode.toDataURL(upiIntentUrl, {
-      width: 360,
-      margin: 2,
-      color: {
-        dark: '#0B2253',
-        light: '#FFFFFF',
-      },
-    })
-      .then((url) => {
-        if (active) setGeneratedQrUrl(url);
-      })
-      .catch(() => {
-        // Ignore QR generation error
-      });
-    return () => {
-      active = false;
-    };
-  }, [upiIntentUrl]);
 
   // Keep synced teammate college names updated when Lead college changes
   useEffect(() => {
@@ -349,7 +348,6 @@ export function RegisterPage() {
     };
   }, [teamName, checkRetryNonce]);
 
-  const activeQrSrc = generatedQrUrl;
   const activeTeammateCount = Math.max(0, totalMembers - 1);
 
   const clearError = (key) => {
@@ -476,6 +474,20 @@ export function RegisterPage() {
     setStepDirection('forward');
     setStep(2);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    if (!reservedTeamId && !isDevPaymentPreview()) {
+      fetch(buildApiUrl('/api/register/reserve-team-id'), { method: 'POST' })
+        .then((res) => res.json().catch(() => ({})))
+        .then((data) => {
+          if (data?.success && data.teamId) {
+            setReservedTeamId(data.teamId);
+            if (data.teamIdToken) setReservedTeamIdToken(data.teamIdToken);
+          }
+        })
+        .catch(() => {
+          // Graceful fallback: server generates Team ID on final submit
+        });
+    }
   };
 
   const processSelectedFile = (file) => {
@@ -517,12 +529,11 @@ export function RegisterPage() {
       setToast({ type: 'info', message: 'UPI payment details are not configured yet.' });
       return;
     }
-    try {
-      await navigator.clipboard.writeText(UPI_ID);
-      setToast({ type: 'success', message: `Copied UPI ID: ${UPI_ID}` });
-    } catch {
-      setToast({ type: 'info', message: `UPI ID: ${UPI_ID}` });
-    }
+    const ok = await copyText(UPI_ID);
+    setToast({
+      type: ok ? 'success' : 'info',
+      message: ok ? `Copied UPI ID: ${UPI_ID}` : `Long-press to copy: ${UPI_ID}`,
+    });
   };
 
   const handleDownloadQr = () => {
@@ -591,6 +602,9 @@ export function RegisterPage() {
       );
       formData.append('transactionId', transactionId);
       formData.append('screenshot', screenshotFile);
+      if (reservedTeamIdToken) {
+        formData.append('teamIdToken', reservedTeamIdToken);
+      }
 
       const response = await fetch(buildApiUrl('/api/register'), {
         method: 'POST',
@@ -671,12 +685,12 @@ export function RegisterPage() {
     <div className="flex min-h-screen flex-col bg-canvas">
       {/* Top Bar */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
+        <div className="mx-auto flex h-12 max-w-4xl items-center justify-between px-3 sm:h-14 sm:px-6">
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-navy shadow-sm transition-colors hover:bg-slate-50 sm:px-3.5 sm:text-sm"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-navy shadow-sm transition-colors hover:bg-slate-50 sm:gap-1.5 sm:rounded-xl sm:px-3.5 sm:py-1.5 sm:text-sm"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             <span className="hidden sm:inline">Back to Event Home</span>
             <span className="sm:hidden">Home</span>
           </Link>
@@ -685,7 +699,7 @@ export function RegisterPage() {
             <ExpoTitle size="compact" className="text-sm" />
           </Link>
 
-          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#D97706] bg-gradient-to-r from-[#FDE68A] to-[#FBBF24] px-3 py-1 text-xs font-extrabold text-navy shadow-sm">
+          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#D97706] bg-gradient-to-r from-[#FDE68A] to-[#FBBF24] px-2.5 py-0.5 text-[11px] font-extrabold text-navy shadow-sm sm:px-3 sm:py-1 sm:text-xs">
             <span className="hidden rounded bg-[#6D28D9] px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-white sm:inline">
               Early Bird
             </span>
@@ -699,13 +713,13 @@ export function RegisterPage() {
         </div>
       </header>
 
-      <main className="animate-page-enter mx-auto w-full max-w-4xl flex-1 px-3 py-3 sm:px-6 sm:py-8">
+      <main className="animate-page-enter mx-auto w-full max-w-4xl flex-1 px-3 py-2.5 sm:px-6 sm:py-6">
         {step !== 3 && (
-          <div className="mb-4 sm:mb-6">
-            <h1 className="text-2xl font-extrabold tracking-tight text-navy sm:text-3xl">
+          <div className="mb-3 sm:mb-5">
+            <h1 className="text-xl font-extrabold tracking-tight text-navy sm:text-3xl">
               Team Registration
             </h1>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-0.5 text-xs text-slate-600 sm:mt-1 sm:text-sm">
               Complete your Mega Project Expo 2.0 entry in three quick steps.
             </p>
           </div>
@@ -1184,104 +1198,237 @@ export function RegisterPage() {
             key="step-2"
             onSubmit={handleSubmitRegistration}
             noValidate
-            className="animate-step-forward space-y-5 sm:space-y-6"
+            className="animate-step-forward space-y-3 sm:space-y-5"
           >
             {/* Mini Summary Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-card">
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+            <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3.5 shadow-card sm:px-5 sm:py-4">
+              {/* Row 1 (mobile): Team ID + Edit Details */}
+              <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3 sm:hidden">
                 <div>
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    Team Name
+                  <span className="mb-1.5 block text-[10px] font-bold uppercase leading-none tracking-wider text-slate-500">
+                    Team ID
                   </span>
-                  <span className="font-bold text-navy">{cleanTeamName(teamName)}</span>
-                </div>
-                <div>
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    Total Members
-                  </span>
-                  <span className="font-bold text-navy">
-                    {totalMembers} {totalMembers === 1 ? 'Member' : 'Members'}
+                  <span className="inline-flex h-7 items-center rounded-md bg-navy px-2.5 font-mono text-xs font-extrabold tracking-wide text-gold">
+                    {reservedTeamId || 'Assigning…'}
                   </span>
                 </div>
-                <div>
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    Amount Payable
-                  </span>
-                  <span className="inline-flex items-center rounded-md bg-gold-soft px-2 py-0.5 font-extrabold text-navy">
-                    ₹{REGISTRATION_FEE}
-                  </span>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStepDirection('back');
+                    setStep(1);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-canvas px-3 text-xs font-bold text-navy transition-colors hover:bg-slate-100"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Edit Details
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setStepDirection('back');
-                  setStep(1);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-canvas px-3.5 py-2 text-xs font-bold text-navy transition-colors hover:bg-slate-100"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Edit Details
-              </button>
+              {/* Main aligned row (mobile row 2 + full desktop row) */}
+              <div className="flex items-center justify-between gap-4 pt-3 sm:pt-0">
+                <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-x-4 sm:flex sm:w-auto sm:flex-wrap sm:items-start sm:gap-x-7 sm:gap-y-2">
+                  <div className="hidden sm:block">
+                    <span className="mb-1.5 block text-[10px] font-bold uppercase leading-none tracking-wider text-slate-500">
+                      Team ID
+                    </span>
+                    <span className="inline-flex h-7 items-center rounded-md bg-navy px-2.5 font-mono text-xs font-extrabold tracking-wide text-gold sm:text-sm">
+                      {reservedTeamId || 'Assigning…'}
+                    </span>
+                  </div>
+
+                  <div className="min-w-0">
+                    <span className="mb-1.5 block text-[10px] font-bold uppercase leading-none tracking-wider text-slate-500">
+                      Team Name
+                    </span>
+                    <div className="flex h-7 items-center">
+                      <span className="truncate text-xs font-bold text-navy sm:text-sm">
+                        {cleanTeamName(teamName)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="shrink-0">
+                    <span className="mb-1.5 block text-[10px] font-bold uppercase leading-none tracking-wider text-slate-500">
+                      Members
+                    </span>
+                    <div className="flex h-7 items-center gap-1.5">
+                      <span className="text-xs font-bold text-navy sm:text-sm">
+                        {totalMembers}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowMembers((v) => !v)}
+                        aria-expanded={showMembers}
+                        className="text-[11px] font-bold text-[#1D4ED8] underline decoration-[#1D4ED8]/40 underline-offset-2 transition-colors hover:text-navy"
+                      >
+                        {showMembers ? '(Hide)' : '(View)'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="shrink-0">
+                    <span className="mb-1.5 block text-[10px] font-bold uppercase leading-none tracking-wider text-slate-500">
+                      Fee
+                    </span>
+                    <span className="inline-flex h-7 items-center rounded-md bg-gold-soft px-2.5 text-xs font-extrabold text-navy ring-1 ring-gold-border/60 sm:text-sm">
+                      ₹{REGISTRATION_FEE}
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStepDirection('back');
+                    setStep(1);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="hidden h-9 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-canvas px-3.5 text-xs font-bold text-navy transition-colors hover:bg-slate-100 sm:inline-flex"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Edit Details
+                </button>
+              </div>
+
+              {/* Expandable team roster */}
+              {showMembers && (
+                <div className="mt-3 border-t border-slate-100 pt-3">
+                  <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-canvas">
+                    <li className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                      <span className="min-w-0 truncate font-bold text-navy">
+                        {teamLead.name.trim() ||
+                          (isDevPaymentPreview() ? 'Preview Lead' : '—')}
+                      </span>
+                      <span className="shrink-0 rounded bg-gold-soft px-1.5 py-0.5 text-[10px] font-extrabold text-gold-dark">
+                        Team Lead
+                      </span>
+                    </li>
+                    {teammateSlots.slice(0, activeTeammateCount).map((m, idx) => (
+                      <li
+                        key={idx}
+                        className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                      >
+                        <span className="min-w-0 truncate font-semibold text-slate-800">
+                          {m.name.trim() ||
+                            (isDevPaymentPreview() ? `Preview Member ${idx + 2}` : '—')}
+                        </span>
+                        <span className="shrink-0 text-[10px] font-semibold text-slate-500">
+                          Member {idx + 2}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:gap-6 lg:grid-cols-2">
               {/* UPI Payment Box */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card sm:p-6">
-                <div className="mb-4 flex items-center gap-2.5">
-                  <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-navy-soft text-navy">
+              <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-card sm:p-6">
+                <div className="mb-3 flex items-center gap-2.5 sm:mb-4">
+                  <div className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-navy-soft text-navy">
                     <Smartphone className="h-[18px] w-[18px]" />
                   </div>
-                  <div>
-                    <h2 className="text-base font-bold text-navy">Scan &amp; Pay via UPI</h2>
+                  <div className="min-w-0">
+                    <h2 className="text-base font-bold leading-tight text-navy">
+                      Scan &amp; Pay via UPI
+                    </h2>
                     <p className="text-xs text-slate-500">
                       GPay, PhonePe, Paytm, BHIM, or any UPI app
                     </p>
                   </div>
                 </div>
 
-                <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-canvas p-5">
-                  {UPI_ID ? (
-                    <>
-                      <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-                        {activeQrSrc ? (
-                          <img
-                            src={activeQrSrc}
-                            alt="UPI Payment QR Code"
-                            className="h-48 w-48 object-contain sm:h-52 sm:w-52"
-                          />
+                {/* Copy-pasteable payment note right above QR */}
+                <div className="mb-3 rounded-xl border border-gold-border bg-gold-soft/75 px-3 py-2 text-[11px] leading-snug text-amber-950">
+                  <p>
+                    <strong className="text-navy">Important:</strong> Paste this in the{' '}
+                    <strong>payment message / note</strong> before paying:
+                  </p>
+                  <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-navy/15 bg-white px-2.5 py-1.5">
+                    <code className="min-w-0 select-all truncate font-mono text-xs font-extrabold text-navy">
+                      {paymentNote || 'Team ID: Team Name'}
+                    </code>
+                    {paymentNote && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const ok = await copyText(paymentNote);
+                          if (ok) {
+                            setCopiedNote(true);
+                            setTimeout(() => setCopiedNote(false), 1800);
+                          }
+                          setToast({
+                            type: ok ? 'success' : 'info',
+                            message: ok
+                              ? `Copied note: ${paymentNote}`
+                              : `Long-press to copy: ${paymentNote}`,
+                          });
+                        }}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-md bg-navy px-2.5 py-1 text-[11px] font-bold text-white transition-colors hover:bg-navy-hover active:scale-95"
+                      >
+                        {copiedNote ? (
+                          <>
+                            <Check className="h-3 w-3 text-emerald-300" />
+                            Copied
+                          </>
                         ) : (
-                          <div className="flex h-48 w-48 items-center justify-center text-slate-400">
-                            <Loader2 className="h-7 w-7 animate-spin" />
-                          </div>
+                          <>
+                            <Copy className="h-3 w-3" />
+                            Copy
+                          </>
                         )}
-                      </div>
+                      </button>
+                    )}
+                  </div>
+                </div>
 
-                      <p className="mt-3 text-xs font-semibold text-slate-500">UPI ID</p>
-                      <p className="mt-0.5 select-all font-mono text-sm font-bold text-navy">
+                {/* Compact high-contrast QR container (no nested triple borders) */}
+                <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-canvas px-3 py-3 sm:p-4">
+                  <div className="w-full max-w-[248px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                    <img
+                      src={activeQrSrc}
+                      alt="Official PhonePe UPI Payment QR Code"
+                      width="248"
+                      height="248"
+                      className="block aspect-square w-full object-contain"
+                    />
+                  </div>
+
+                  <div className="mt-2.5 flex w-full flex-wrap items-center justify-between gap-2 px-1">
+                    {UPI_PAYEE_NAME ? (
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                          Account Name
+                        </p>
+                        <p className="truncate text-xs font-extrabold text-navy sm:text-sm">
+                          {UPI_PAYEE_NAME}
+                        </p>
+                      </div>
+                    ) : (
+                      <span />
+                    )}
+                    <p className="shrink-0 rounded-full bg-gold-soft px-2.5 py-1 text-xs font-extrabold text-gold-dark ring-1 ring-gold-border/70">
+                      Exact: ₹{REGISTRATION_FEE}
+                    </p>
+                  </div>
+
+                  {UPI_ID && (
+                    <div className="mt-2 w-full border-t border-slate-200/80 pt-2 text-center">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                        UPI ID
+                      </p>
+                      <p className="mt-0.5 select-all font-mono text-xs font-bold text-navy sm:text-sm">
                         {UPI_ID}
-                      </p>
-                      <p className="mt-1 rounded-full bg-gold-soft px-3 py-0.5 text-xs font-extrabold text-gold-dark">
-                        Exact Amount: ₹{REGISTRATION_FEE}
-                      </p>
-                    </>
-                  ) : (
-                    <div className="flex flex-col items-center py-10 text-center">
-                      <AlertCircle className="h-8 w-8 text-amber-600" />
-                      <p className="mt-3 text-sm font-bold text-navy">
-                        UPI payment details are not configured yet
-                      </p>
-                      <p className="mt-1 max-w-xs text-xs text-slate-500">
-                        Please contact the organizers or check back shortly once payment details are enabled.
                       </p>
                     </div>
                   )}
                 </div>
 
-                {UPI_ID && (
-                  <div className="mt-4 grid grid-cols-2 gap-2.5">
+                <div className={`mt-3 grid gap-2 ${UPI_ID ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                  {UPI_ID && (
                     <button
                       type="button"
                       onClick={handleCopyUpi}
@@ -1290,16 +1437,18 @@ export function RegisterPage() {
                       <Copy className="h-3.5 w-3.5" />
                       Copy UPI ID
                     </button>
+                  )}
 
-                    <button
-                      type="button"
-                      onClick={handleDownloadQr}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-navy transition-colors hover:bg-slate-50"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      Download QR
-                    </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadQr}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-navy transition-colors hover:bg-slate-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Download QR
+                  </button>
 
+                  {UPI_ID && (
                     <a
                       href={upiIntentUrl}
                       className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl bg-navy px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-navy-hover sm:text-sm"
@@ -1307,8 +1456,23 @@ export function RegisterPage() {
                       <ExternalLink className="h-4 w-4 text-gold" />
                       Open UPI App (Pay ₹{REGISTRATION_FEE})
                     </a>
-                  </div>
-                )}
+                  )}
+                </div>
+
+                <ul className="mt-3 space-y-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-slate-600">
+                  <li>
+                    <strong className="text-navy">Same phone?</strong> Tap <em>Download QR</em> → open
+                    PhonePe / GPay / Paytm → <em>Scan → Gallery</em>.
+                  </li>
+                  <li>
+                    <strong className="text-navy">Single transfer:</strong> Pay exact{' '}
+                    <strong>₹{REGISTRATION_FEE}</strong> (do not split the payment).
+                  </li>
+                  <li>
+                    <strong className="text-navy">Receipt:</strong> Screenshot the transfer details
+                    showing the <strong>amount</strong> and <strong>12-digit UTR</strong>.
+                  </li>
+                </ul>
               </div>
 
               {/* Payment Proof Upload & UTR */}
@@ -1407,7 +1571,7 @@ export function RegisterPage() {
                   <div>
                     <div className="mb-1.5 flex items-center justify-between">
                       <label htmlFor="utr" className="text-xs font-bold text-slate-700">
-                        Transaction ID (UTR) <span className="text-red-500">*</span>
+                        UTR / UPI Ref / Transaction Number <span className="text-red-500">*</span>
                       </label>
                       <span
                         className={`tabular-nums text-xs font-bold ${
@@ -1436,7 +1600,7 @@ export function RegisterPage() {
                       }`}
                     />
                     <p className="mt-1 text-[11px] text-slate-500">
-                      Found in your UPI app payment receipt as UTR / Ref No. / UPI Transaction ID.
+                      Enter the 12-digit number shown on your payment receipt.
                     </p>
                     <FieldError message={errors.transactionId} />
                   </div>
@@ -1556,18 +1720,13 @@ export function RegisterPage() {
                     <button
                       type="button"
                       onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(submittedRecord.teamId);
-                          setToast({
-                            type: 'success',
-                            message: `Copied Team ID: ${submittedRecord.teamId}`,
-                          });
-                        } catch {
-                          setToast({
-                            type: 'info',
-                            message: `Team ID: ${submittedRecord.teamId}`,
-                          });
-                        }
+                        const ok = await copyText(submittedRecord.teamId);
+                        setToast({
+                          type: ok ? 'success' : 'info',
+                          message: ok
+                            ? `Copied Team ID: ${submittedRecord.teamId}`
+                            : `Long-press to copy: ${submittedRecord.teamId}`,
+                        });
                       }}
                       className="inline-flex items-center gap-1.5 rounded-xl border border-navy/15 bg-white px-3 py-2 text-xs font-bold text-navy shadow-sm transition-colors hover:bg-slate-50"
                     >
