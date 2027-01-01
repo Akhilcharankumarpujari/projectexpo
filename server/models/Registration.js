@@ -12,6 +12,16 @@ const teammateSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const checkInSchema = new mongoose.Schema(
+  {
+    memberIndex: { type: Number, required: true, min: 0, max: 3 },
+    memberCode: { type: String, required: true, trim: true, uppercase: true },
+    checkedInAt: { type: Date, default: Date.now },
+    method: { type: String, enum: ['qr', 'manual'], default: 'qr' },
+  },
+  { _id: false }
+);
+
 const registrationSchema = new mongoose.Schema(
   {
     teamId: {
@@ -55,6 +65,7 @@ const registrationSchema = new mongoose.Schema(
       enum: ['Pending', 'Verified', 'Rejected'],
       default: 'Pending',
     },
+    checkIns: { type: [checkInSchema], default: [] },
   },
   { timestamps: true }
 );
@@ -69,6 +80,7 @@ registrationSchema.pre('validate', function syncNormalizedTeamName(next) {
 
 registrationSchema.index({ paymentStatus: 1, createdAt: -1 });
 registrationSchema.index({ 'teamLead.rollNo': 1 });
+registrationSchema.index({ 'checkIns.memberCode': 1 });
 
 const Registration = mongoose.model('Registration', registrationSchema);
 

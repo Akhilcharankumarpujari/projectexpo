@@ -394,3 +394,18 @@
     animation: none;
   }
 }
+
+/* Clean print layout for Admin offline check-in backup sheet */
+@media print {
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}

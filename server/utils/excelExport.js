@@ -29,6 +29,8 @@ export const buildRegistrationsWorkbook = async (registrations) => {
     { header: 'Team ID', key: 'teamId', width: 14 },
     { header: 'Team Name', key: 'teamName', width: 24 },
     { header: 'Total Members', key: 'totalMembers', width: 14 },
+    { header: 'Checked In', key: 'checkedInSummary', width: 13 },
+    { header: 'Checked-In Codes', key: 'checkedInCodes', width: 28 },
     { header: 'Status', key: 'paymentStatus', width: 13 },
     { header: 'Amount (INR)', key: 'amountPaid', width: 14 },
     { header: 'UTR Number', key: 'transactionId', width: 18 },
@@ -82,11 +84,19 @@ export const buildRegistrationsWorkbook = async (registrations) => {
     const m3 = reg.teammates?.[1] || {};
     const m4 = reg.teammates?.[2] || {};
 
+    const checkIns = Array.isArray(reg.checkIns) ? reg.checkIns : [];
+    const checkedInCodes = checkIns
+      .sort((a, b) => a.memberIndex - b.memberIndex)
+      .map((c) => `${c.memberCode} (${formatIST(c.checkedInAt)})`)
+      .join(', ');
+
     const row = sheet.addRow({
       sno: idx + 1,
       teamId: reg.teamId || '—',
       teamName: reg.teamName,
       totalMembers: reg.totalMembers,
+      checkedInSummary: `${checkIns.length} / ${reg.totalMembers}`,
+      checkedInCodes: checkedInCodes || '—',
       paymentStatus: reg.paymentStatus,
       amountPaid: reg.amountPaid,
       transactionId: reg.transactionId,

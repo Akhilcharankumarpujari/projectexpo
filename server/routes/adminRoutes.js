@@ -5,6 +5,11 @@ import Registration from '../models/Registration.js';
 import { adminAuth } from '../middleware/adminAuth.js';
 import { buildRegistrationsWorkbook } from '../utils/excelExport.js';
 import { sendStatusUpdateEmails } from '../utils/email.js';
+import {
+  getMemberCode,
+  getMemberDetails,
+  verifyCheckinToken,
+} from '../utils/checkinToken.js';
 
 const router = express.Router();
 
@@ -35,6 +40,12 @@ const buildFilterQuery = ({ search, status }) => {
       { teamName: regex },
       { 'teamLead.rollNo': regex },
       { 'teamLead.name': regex },
+      { 'teamLead.phone': regex },
+      { 'teamLead.email': regex },
+      { 'teammates.name': regex },
+      { 'teammates.phone': regex },
+      { 'teammates.email': regex },
+      { 'checkIns.memberCode': regex },
       { transactionId: regex },
     ];
   }
@@ -61,6 +72,14 @@ const computeStats = async () => {
         totalAmountVerified: {
           $sum: { $cond: [{ $eq: ['$paymentStatus', 'Verified'] }, '$amountPaid', 0] },
         },
+        totalCheckedInMembers: {
+          $sum: { $size: { $ifNull: ['$checkIns', []] } },
+        },
+        checkedInTeams: {
+          $sum: {
+            $cond: [{ $gt: [{ $size: { $ifNull: ['$checkIns', []] } }, 0] }, 1, 0],
+          },
+        },
       },
     },
   ]);
@@ -73,6 +92,8 @@ const computeStats = async () => {
       verifiedCount: 0,
       rejectedCount: 0,
       totalAmountVerified: 0,
+      totalCheckedInMembers: 0,
+      checkedInTeams: 0,
     }
   );
 };
@@ -193,6 +214,280 @@ router.patch('/registrations/:id/status', adminAuth, async (req, res, next) => {
       message: `Team marked as ${paymentStatus}.`,
       registration: updated,
       stats,
+      emailNotification,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Check in an individual member via QR scan, memberCode (e.g. EXPO2-001-2), or manual fallback
+router.post('/checkin', adminAuth, async (req, res, next) => {
+  try {
+    const rawQr = typeof req.body?.qrData === 'string' ? req.body.qrData.trim() : '';
+    const rawMemberCode = typeof req.body?.memberCode === 'string'
+      ? req.body.memberCode.trim().toUpperCase()
+      : '';
+    const rawRegId = typeof req.body?.registrationId === 'string' ? req.body.registrationId.trim() : '';
+    const rawMethod = req.body?.method === 'manual' ? 'manual' : 'qr';
+
+    let registration = null;
+    let memberIndex = null;
+    let method = rawMethod;
+
+    if (rawQr) {
+      const parsed = verifyCheckinToken(rawQr);
+      if (!parsed) {
+        return res.status(400).json({
+          success: false,
+          outcome: 'invalid',
+          message: 'Invalid or tampered QR pass. Use manual search below if needed.',
+        });
+      }
+      registration = await Registration.findOne({ teamId: parsed.teamId }).lean();
+      memberIndex = parsed.memberIndex;
+      method = 'qr';
+    } else if (rawMemberCode) {
+      const match = rawMemberCode.match(/^(EXPO2-\d{3,})-([1-4])$/);
+      if (!match) {
+        return res.status(400).json({
+          success: false,
+          outcome: 'invalid',
+          message: 'Invalid member code format. Expected e.g. EXPO2-001-1.',
+        });
+      }
+      registration = await Registration.findOne({ teamId: match[1] }).lean();
+      memberIndex = Number(match[2]) - 1;
+      method = 'manual';
+    } else if (rawRegId && Number.isInteger(req.body?.memberIndex)) {
+      if (!mongoose.Types.ObjectId.isValid(rawRegId)) {
+        return res.status(400).json({
+          success: false,
+          outcome: 'invalid',
+          message: 'Invalid registration ID.',
+        });
+      }
+      registration = await Registration.findById(rawRegId).lean();
+      memberIndex = req.body.memberIndex;
+      method = 'manual';
+    } else {
+      return res.status(400).json({
+        success: false,
+        outcome: 'invalid',
+        message: 'Provide a scanned QR token, member code, or registration details.',
+      });
+    }
+
+    if (!registration) {
+      return res.status(404).json({
+        success: false,
+        outcome: 'invalid',
+        message: 'Team not found for this pass.',
+      });
+    }
+
+    const member = getMemberDetails(registration, memberIndex);
+    if (!member) {
+      return res.status(404).json({
+        success: false,
+        outcome: 'invalid',
+        message: `Member #${Number(memberIndex) + 1} does not exist in team ${registration.teamName}.`,
+      });
+    }
+
+    if (registration.paymentStatus !== 'Verified') {
+      return res.status(403).json({
+        success: false,
+        outcome: 'unverified',
+        message: `Payment not verified (${registration.paymentStatus}). Check-in blocked.`,
+        teamId: registration.teamId,
+        teamName: registration.teamName,
+        paymentStatus: registration.paymentStatus,
+        member,
+      });
+    }
+
+    const memberCode = getMemberCode(registration.teamId, memberIndex);
+    const now = new Date();
+
+    // Atomic conditional push guarantees zero duplicate check-ins under concurrent scans
+    const updated = await Registration.findOneAndUpdate(
+      { _id: registration._id, 'checkIns.memberIndex': { $ne: memberIndex } },
+      {
+        $push: {
+          checkIns: {
+            memberIndex,
+            memberCode,
+            checkedInAt: now,
+            method,
+          },
+        },
+      },
+      { new: true }
+    ).lean();
+
+    const stats = await computeStats();
+
+    if (!updated) {
+      const existingCheckIn = (registration.checkIns || []).find(
+        (c) => c.memberIndex === memberIndex
+      );
+      return res.status(200).json({
+        success: true,
+        outcome: 'already_checked_in',
+        message: `${member.name} is already checked in.`,
+        registrationId: registration._id,
+        teamId: registration.teamId,
+        teamName: registration.teamName,
+        totalMembers: registration.totalMembers,
+        member,
+        checkedInAt: existingCheckIn?.checkedInAt || null,
+        method: existingCheckIn?.method || 'qr',
+        checkedInCount: (registration.checkIns || []).length,
+        registration,
+        stats,
+      });
+    }
+
+    const savedRecord = (updated.checkIns || []).find((c) => c.memberIndex === memberIndex);
+
+    return res.status(200).json({
+      success: true,
+      outcome: 'checked_in',
+      message: `${member.name} checked in successfully!`,
+      registrationId: updated._id,
+      teamId: updated.teamId,
+      teamName: updated.teamName,
+      totalMembers: updated.totalMembers,
+      member,
+      checkedInAt: savedRecord?.checkedInAt || now,
+      method,
+      checkedInCount: (updated.checkIns || []).length,
+      registration: updated,
+      stats,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// One-tap fallback: check in every remaining member of a verified team
+router.post('/checkin/team', adminAuth, async (req, res, next) => {
+  try {
+    const registrationId = typeof req.body?.registrationId === 'string'
+      ? req.body.registrationId.trim()
+      : '';
+    if (!mongoose.Types.ObjectId.isValid(registrationId)) {
+      return res.status(400).json({ success: false, message: 'Invalid registration ID.' });
+    }
+
+    const registration = await Registration.findById(registrationId).lean();
+    if (!registration) {
+      return res.status(404).json({ success: false, message: 'Team not found.' });
+    }
+    if (registration.paymentStatus !== 'Verified') {
+      return res.status(403).json({
+        success: false,
+        message: `Cannot check in team while payment status is ${registration.paymentStatus}.`,
+      });
+    }
+
+    const existingIndices = new Set((registration.checkIns || []).map((c) => c.memberIndex));
+    const now = new Date();
+    const toAdd = [];
+    for (let i = 0; i < registration.totalMembers; i += 1) {
+      if (!existingIndices.has(i)) {
+        toAdd.push({
+          memberIndex: i,
+          memberCode: getMemberCode(registration.teamId, i),
+          checkedInAt: now,
+          method: 'manual',
+        });
+      }
+    }
+
+    let updated = registration;
+    if (toAdd.length > 0) {
+      updated = await Registration.findByIdAndUpdate(
+        registration._id,
+        { $push: { checkIns: { $each: toAdd } } },
+        { new: true }
+      ).lean();
+    }
+
+    const stats = await computeStats();
+    return res.json({
+      success: true,
+      addedCount: toAdd.length,
+      message:
+        toAdd.length > 0
+          ? `Checked in ${toAdd.length} remaining member${toAdd.length === 1 ? '' : 's'} for ${registration.teamName}.`
+          : `All members of ${registration.teamName} are already checked in.`,
+      registration: updated,
+      stats,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Undo a member check-in (e.g. accidental scan)
+router.post('/checkin/undo', adminAuth, async (req, res, next) => {
+  try {
+    const registrationId = typeof req.body?.registrationId === 'string'
+      ? req.body.registrationId.trim()
+      : '';
+    const { memberIndex } = req.body || {};
+
+    if (!mongoose.Types.ObjectId.isValid(registrationId) || !Number.isInteger(memberIndex)) {
+      return res.status(400).json({ success: false, message: 'Invalid check-in undo request.' });
+    }
+
+    const updated = await Registration.findByIdAndUpdate(
+      registrationId,
+      { $pull: { checkIns: { memberIndex } } },
+      { new: true }
+    ).lean();
+
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'Team not found.' });
+    }
+
+    const stats = await computeStats();
+    return res.json({
+      success: true,
+      message: 'Check-in undone.',
+      registration: updated,
+      stats,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Resend Payment Verified email with fresh per-member QR passes
+router.post('/registrations/:id/resend-pass', adminAuth, async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid registration ID.' });
+    }
+
+    const registration = await Registration.findById(id).lean();
+    if (!registration) {
+      return res.status(404).json({ success: false, message: 'Registration not found.' });
+    }
+    if (registration.paymentStatus !== 'Verified') {
+      return res.status(400).json({
+        success: false,
+        message: 'Passes can only be resent for Verified teams.',
+      });
+    }
+
+    const emailNotification = await sendStatusUpdateEmails(registration, 'Verified');
+    return res.json({
+      success: true,
+      message: `Entry pass email resent (sent: ${emailNotification?.sent ?? 0}, failed: ${emailNotification?.failed ?? 0}).`,
       emailNotification,
     });
   } catch (err) {

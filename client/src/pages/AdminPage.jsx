@@ -13,9 +13,14 @@ import {
   Loader2,
   Lock,
   LogOut,
+  Mail,
+  Printer,
+  QrCode,
   RefreshCw,
+  RotateCcw,
   Search,
   ShieldCheck,
+  UserCheck,
   Users,
   X,
   XCircle,
@@ -23,6 +28,7 @@ import {
 import { ExpoTitle } from '../components/BrandMark';
 import { Footer } from '../components/Footer';
 import { Toast } from '../components/Toast';
+import { CheckInDeskPanel } from '../components/CheckInDeskPanel';
 import { buildApiUrl } from '../config/env';
 
 const STORAGE_KEY = 'mpe2_admin_key';
@@ -43,22 +49,133 @@ const formatIST = (dateStr) =>
       }).format(new Date(dateStr))
     : '—';
 
+const isDevAdminPreview = () =>
+  import.meta.env.DEV &&
+  typeof window !== 'undefined' &&
+  ['checkin', 'registrations'].includes(
+    new URLSearchParams(window.location.search).get('preview') || ''
+  );
+
+const getDevPreviewTab = () =>
+  import.meta.env.DEV &&
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('preview') === 'checkin'
+    ? 'checkin'
+    : 'registrations';
+
+const DEV_PREVIEW_REGS = import.meta.env.DEV
+  ? [
+      {
+        _id: 'dev-1',
+        teamId: 'EXPO2-001',
+        teamName: 'Innovators Hub',
+        totalMembers: 3,
+        amountPaid: 450,
+        transactionId: '123456789012',
+        paymentStatus: 'Verified',
+        createdAt: new Date().toISOString(),
+        teamLead: {
+          name: 'Ravi Kumar',
+          rollNo: '23981A0401',
+          email: 'ravi@college.edu',
+          phone: '9876543210',
+          year: '3rd Year',
+          collegeName: 'Raghu Engineering College',
+        },
+        teammates: [
+          {
+            name: 'Priya Sharma',
+            phone: '9876543211',
+            email: 'priya@college.edu',
+            year: '3rd Year',
+            collegeName: 'Raghu Engineering College',
+          },
+          {
+            name: 'Kiran Reddy',
+            phone: '9876543212',
+            email: 'kiran@college.edu',
+            year: '3rd Year',
+            collegeName: 'Raghu Engineering College',
+          },
+        ],
+        checkIns: [
+          {
+            memberIndex: 0,
+            memberCode: 'EXPO2-001-1',
+            checkedInAt: new Date().toISOString(),
+            method: 'qr',
+          },
+        ],
+      },
+      {
+        _id: 'dev-2',
+        teamId: 'EXPO2-002',
+        teamName: 'Circuit Breakers',
+        totalMembers: 2,
+        amountPaid: 450,
+        transactionId: '987654321098',
+        paymentStatus: 'Pending',
+        createdAt: new Date().toISOString(),
+        teamLead: {
+          name: 'Sneha Rao',
+          rollNo: '23981A0415',
+          email: 'sneha@college.edu',
+          phone: '9123456780',
+          year: '2nd Year',
+          collegeName: 'Raghu Engineering College',
+        },
+        teammates: [
+          {
+            name: 'Arjun Nair',
+            phone: '9123456781',
+            email: 'arjun@college.edu',
+            year: '2nd Year',
+            collegeName: 'Raghu Engineering College',
+          },
+        ],
+        checkIns: [],
+      },
+    ]
+  : [];
+
 export function AdminPage() {
   const [adminKey, setAdminKey] = useState(() => sessionStorage.getItem(STORAGE_KEY) || '');
   const [passwordInput, setPasswordInput] = useState('');
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [authLoading, setAuthLoading] = useState(Boolean(sessionStorage.getItem(STORAGE_KEY)));
+  const [isAuthenticated, setIsAuthenticated] = useState(() => isDevAdminPreview());
+  const [authLoading, setAuthLoading] = useState(() =>
+    isDevAdminPreview() ? false : Boolean(sessionStorage.getItem(STORAGE_KEY))
+  );
   const [authError, setAuthError] = useState('');
 
-  const [registrations, setRegistrations] = useState([]);
-  const [stats, setStats] = useState({
-    totalTeams: 0,
-    totalParticipants: 0,
-    pendingCount: 0,
-    verifiedCount: 0,
-    rejectedCount: 0,
-    totalAmountVerified: 0,
-  });
+  const [registrations, setRegistrations] = useState(() =>
+    isDevAdminPreview() ? DEV_PREVIEW_REGS : []
+  );
+  const [stats, setStats] = useState(() =>
+    isDevAdminPreview()
+      ? {
+          totalTeams: 2,
+          totalParticipants: 5,
+          pendingCount: 1,
+          verifiedCount: 1,
+          rejectedCount: 0,
+          totalAmountVerified: 450,
+          totalCheckedInMembers: 1,
+          checkedInTeams: 1,
+        }
+      : {
+          totalTeams: 0,
+          totalParticipants: 0,
+          pendingCount: 0,
+          verifiedCount: 0,
+          rejectedCount: 0,
+          totalAmountVerified: 0,
+          totalCheckedInMembers: 0,
+          checkedInTeams: 0,
+        }
+  );
+  const [activeTab, setActiveTab] = useState(() => getDevPreviewTab()); // registrations | checkin
+  const [resendingId, setResendingId] = useState('');
+  const [modalBusyKey, setModalBusyKey] = useState('');
   const [loadingList, setLoadingList] = useState(false);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -176,6 +293,7 @@ export function AdminPage() {
 
   // Re-verify stored key on mount
   useEffect(() => {
+    if (isDevAdminPreview()) return;
     const stored = sessionStorage.getItem(STORAGE_KEY);
     if (stored) {
       verifyAdminKey(stored, true);
@@ -183,7 +301,7 @@ export function AdminPage() {
   }, [verifyAdminKey]);
 
   const fetchRegistrations = useCallback(async () => {
-    if (!isAuthenticated || !adminKey) return;
+    if (isDevAdminPreview() || !isAuthenticated || !adminKey) return;
     setLoadingList(true);
     try {
       const params = new URLSearchParams();
@@ -258,12 +376,72 @@ export function AdminPage() {
         return updated;
       });
       if (data.stats) setStats(data.stats);
-      setToast({ type: 'success', message: `Marked team as ${nextStatus}.` });
+      setToast({
+        type: 'success',
+        message:
+          nextStatus === 'Verified'
+            ? 'Team verified! Entry QR pass emails dispatched.'
+            : `Marked team as ${nextStatus}.`,
+      });
     } catch (err) {
       setToast({ type: 'error', message: err.message || 'Status update failed.' });
     } finally {
       setUpdatingId('');
     }
+  };
+
+  const handleRegistrationUpdated = useCallback((updatedReg, nextStats) => {
+    if (nextStats) setStats(nextStats);
+    if (!updatedReg) return;
+    setRegistrations((prev) =>
+      prev.map((r) => (r._id === updatedReg._id ? updatedReg : r))
+    );
+    setTeamModal((prev) => (prev && prev._id === updatedReg._id ? updatedReg : prev));
+  }, []);
+
+  const handleModalMemberCheckIn = async (regId, memberIndex, isUndo = false) => {
+    const key = `${regId}-${memberIndex}`;
+    setModalBusyKey(key);
+    try {
+      const endpoint = isUndo ? '/api/admin/checkin/undo' : '/api/admin/checkin';
+      const body = isUndo
+        ? { registrationId: regId, memberIndex }
+        : { registrationId: regId, memberIndex, method: 'manual' };
+      const res = await fetch(buildApiUrl(endpoint), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || 'Action failed.');
+      handleRegistrationUpdated(data.registration, data.stats);
+      setToast({ type: 'success', message: data.message });
+    } catch (err) {
+      setToast({ type: 'error', message: err.message });
+    } finally {
+      setModalBusyKey('');
+    }
+  };
+
+  const handleResendPass = async (reg) => {
+    setResendingId(reg._id);
+    try {
+      const res = await fetch(buildApiUrl(`/api/admin/registrations/${reg._id}/resend-pass`), {
+        method: 'POST',
+        headers: { 'x-admin-key': adminKey },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || 'Could not resend pass email.');
+      setToast({ type: 'success', message: data.message });
+    } catch (err) {
+      setToast({ type: 'error', message: err.message });
+    } finally {
+      setResendingId('');
+    }
+  };
+
+  const handlePrintSheet = () => {
+    window.print();
   };
 
   const handleExportExcel = async () => {
@@ -464,7 +642,7 @@ export function AdminPage() {
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 sm:py-7">
         {/* Top Stats Row */}
-        <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+        <div className="no-print grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
           {statCards.map((card) => {
             const Icon = card.icon;
             return (
@@ -486,8 +664,54 @@ export function AdminPage() {
           })}
         </div>
 
+        {/* Mode Switcher: Registrations vs Scan Check-In */}
+        <div className="no-print mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-2 shadow-card">
+          <div className="flex flex-1 gap-1.5 sm:flex-none">
+            <button
+              type="button"
+              onClick={() => setActiveTab('registrations')}
+              className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition-colors sm:flex-none sm:text-sm ${
+                activeTab === 'registrations'
+                  ? 'bg-navy text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-navy'
+              }`}
+            >
+              <Users className="h-4 w-4" />
+              Registrations
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('checkin')}
+              className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition-colors sm:flex-none sm:text-sm ${
+                activeTab === 'checkin'
+                  ? 'bg-navy text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-navy'
+              }`}
+            >
+              <QrCode className="h-4 w-4" />
+              Scan Check-In
+            </button>
+          </div>
+
+          <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200">
+            <UserCheck className="h-3.5 w-3.5" />
+            Checked In: {stats.totalCheckedInMembers || 0} / {stats.totalParticipants || 0}
+          </span>
+        </div>
+
+        {activeTab === 'checkin' ? (
+          <div className="no-print">
+            <CheckInDeskPanel
+              adminKey={adminKey}
+              onRegistrationUpdated={handleRegistrationUpdated}
+              onPrintSheet={handlePrintSheet}
+              setToast={setToast}
+            />
+          </div>
+        ) : (
+        <>
         {/* Controls Bar */}
-        <div className="mt-5 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-card sm:mt-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="no-print mt-4 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-card lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative flex-1 sm:max-w-sm">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -521,23 +745,33 @@ export function AdminPage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleExportExcel}
-            disabled={exporting}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-70"
-          >
-            {exporting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <FileSpreadsheet className="h-4 w-4" />
-            )}
-            Download Excel (.xlsx)
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handlePrintSheet}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-canvas px-3.5 py-2.5 text-sm font-bold text-navy transition-colors hover:bg-slate-100"
+            >
+              <Printer className="h-4 w-4" />
+              Print Sheet
+            </button>
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              disabled={exporting}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-70"
+            >
+              {exporting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <FileSpreadsheet className="h-4 w-4" />
+              )}
+              Download Excel (.xlsx)
+            </button>
+          </div>
         </div>
 
         {/* Registrations Table */}
-        <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+        <div className="no-print mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
           {loadingList && registrations.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-slate-500">
               <Loader2 className="h-7 w-7 animate-spin text-navy" />
@@ -677,6 +911,50 @@ export function AdminPage() {
             </div>
           )}
         </div>
+        </>
+        )}
+
+        {/* Offline Printable Check-In Backup Sheet (visible only when printing) */}
+        <div className="print-only hidden">
+          <h1 className="text-lg font-bold text-black">
+            Mega Project Expo 2.0 — Offline Check-In Roster
+          </h1>
+          <p className="mb-3 text-xs text-slate-600">
+            Total Verified Teams: {registrations.filter((r) => r.paymentStatus === 'Verified').length}
+          </p>
+          <table className="w-full border-collapse text-[11px]">
+            <thead>
+              <tr className="border-b-2 border-black text-left">
+                <th className="py-1.5 pr-2">Team ID</th>
+                <th className="py-1.5 pr-2">Team Name</th>
+                <th className="py-1.5 pr-2">Members (Code &amp; Name)</th>
+                <th className="py-1.5 pr-2">Lead Phone</th>
+                <th className="py-1.5">In</th>
+              </tr>
+            </thead>
+            <tbody>
+              {registrations
+                .filter((r) => r.paymentStatus === 'Verified')
+                .map((r) => {
+                  const members = [
+                    `${r.teamId ? `${r.teamId}-1` : '1'} ${r.teamLead?.name || ''}`,
+                    ...(r.teammates || []).map(
+                      (m, i) => `${r.teamId ? `${r.teamId}-${i + 2}` : i + 2} ${m?.name || ''}`
+                    ),
+                  ];
+                  return (
+                    <tr key={r._id} className="border-b border-slate-300 align-top">
+                      <td className="py-1.5 pr-2 font-mono font-bold">{r.teamId || '—'}</td>
+                      <td className="py-1.5 pr-2 font-bold">{r.teamName}</td>
+                      <td className="py-1.5 pr-2">{members.join(' • ')}</td>
+                      <td className="py-1.5 pr-2 font-mono">{r.teamLead?.phone}</td>
+                      <td className="py-1.5">{(r.checkIns || []).length}/{r.totalMembers}</td>
+                    </tr>
+                  );
+                })}
+            </tbody>
+          </table>
+        </div>
       </main>
 
       {/* View Team Modal */}
@@ -718,15 +996,68 @@ export function AdminPage() {
             </div>
 
             <div className="space-y-4 p-5">
+              {teamModal.paymentStatus === 'Verified' && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs">
+                  <span className="font-bold text-emerald-800">
+                    Check-in: {(teamModal.checkIns || []).length} / {teamModal.totalMembers} in
+                  </span>
+                  <button
+                    type="button"
+                    disabled={resendingId === teamModal._id}
+                    onClick={() => handleResendPass(teamModal)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-[11px] font-bold text-white hover:bg-navy-hover disabled:opacity-60"
+                  >
+                    {resendingId === teamModal._id ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Mail className="h-3.5 w-3.5" />
+                    )}
+                    Resend Pass Email
+                  </button>
+                </div>
+              )}
+
               {/* Team Lead */}
               <div className="rounded-xl border border-gold-border/80 bg-gold-soft/40 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm font-extrabold text-navy">
-                    {teamModal.teamLead?.name}
-                  </span>
-                  <span className="rounded-full bg-gold-soft px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-gold-dark">
-                    Team Lead • {teamModal.teamLead?.rollNo}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {teamModal.teamId && (
+                      <span className="rounded bg-navy px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-gold">
+                        {teamModal.teamId}-1
+                      </span>
+                    )}
+                    <span className="text-sm font-extrabold text-navy">
+                      {teamModal.teamLead?.name}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full bg-gold-soft px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-gold-dark">
+                      Team Lead • {teamModal.teamLead?.rollNo}
+                    </span>
+                    {teamModal.paymentStatus === 'Verified' && (() => {
+                      const rec = (teamModal.checkIns || []).find((c) => c.memberIndex === 0);
+                      const busy = modalBusyKey === `${teamModal._id}-0`;
+                      return rec ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleModalMemberCheckIn(teamModal._id, 0, true)}
+                          className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 hover:bg-emerald-200"
+                        >
+                          <RotateCcw className="h-3 w-3" /> In (Undo)
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleModalMemberCheckIn(teamModal._id, 0, false)}
+                          className="inline-flex items-center gap-1 rounded-full bg-navy px-2 py-0.5 text-[10px] font-bold text-white hover:bg-navy-hover"
+                        >
+                          <UserCheck className="h-3 w-3" /> Check In
+                        </button>
+                      );
+                    })()}
+                  </div>
                 </div>
                 <dl className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
                   <div>
@@ -757,11 +1088,44 @@ export function AdminPage() {
                     key={`${member.email}-${idx}`}
                     className="rounded-xl border border-slate-200 bg-canvas p-4"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-bold text-navy">{member.name}</span>
-                      <span className="rounded-full bg-navy-soft px-2.5 py-0.5 text-[10px] font-bold uppercase text-navy">
-                        Member {idx + 2}
-                      </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {teamModal.teamId && (
+                          <span className="rounded bg-navy px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-gold">
+                            {teamModal.teamId}-{idx + 2}
+                          </span>
+                        )}
+                        <span className="text-sm font-bold text-navy">{member.name}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-full bg-navy-soft px-2.5 py-0.5 text-[10px] font-bold uppercase text-navy">
+                          Member {idx + 2}
+                        </span>
+                        {teamModal.paymentStatus === 'Verified' && (() => {
+                          const mIdx = idx + 1;
+                          const rec = (teamModal.checkIns || []).find((c) => c.memberIndex === mIdx);
+                          const busy = modalBusyKey === `${teamModal._id}-${mIdx}`;
+                          return rec ? (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleModalMemberCheckIn(teamModal._id, mIdx, true)}
+                              className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 hover:bg-emerald-200"
+                            >
+                              <RotateCcw className="h-3 w-3" /> In (Undo)
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleModalMemberCheckIn(teamModal._id, mIdx, false)}
+                              className="inline-flex items-center gap-1 rounded-full bg-navy px-2 py-0.5 text-[10px] font-bold text-white hover:bg-navy-hover"
+                            >
+                              <UserCheck className="h-3 w-3" /> Check In
+                            </button>
+                          );
+                        })()}
+                      </div>
                     </div>
                     <dl className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
                       <div>

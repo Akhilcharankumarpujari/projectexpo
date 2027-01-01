@@ -15,6 +15,12 @@ import {
   verifyJoinToken,
   verifyTeamIdToken,
 } from '../utils/joinToken.js';
+import {
+  createCheckinToken,
+  generatePassPngBuffer,
+  getMemberDetails,
+  verifyPassPageToken,
+} from '../utils/checkinToken.js';
 
 const router = express.Router();
 
@@ -329,6 +335,108 @@ router.post('/join/verify', joinVerifyLimiter, async (req, res, next) => {
       totalMembers: registration.totalMembers,
       paymentStatus: registration.paymentStatus,
       whatsappUrl,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Public PNG endpoint for Verified member QR passes (token-signed, Gmail-safe)
+router.get('/pass/:token.png', async (req, res, next) => {
+  try {
+    const payload = verifyPassPageToken(req.params.token);
+    if (!payload) {
+      return res.status(403).send('Invalid or expired pass token.');
+    }
+
+    const registration = await Registration.findById(payload.id)
+      .select('teamId paymentStatus totalMembers')
+      .lean();
+
+    if (!registration || registration.paymentStatus !== 'Verified' || !registration.teamId) {
+      return res.status(403).send('Pass not active.');
+    }
+    if (payload.memberIndex >= registration.totalMembers) {
+      return res.status(404).send('Member pass not found.');
+    }
+
+    const checkinToken = createCheckinToken(registration.teamId, payload.memberIndex);
+    const pngBuffer = await generatePassPngBuffer(checkinToken);
+    if (!pngBuffer) {
+      return res.status(500).send('Unable to generate QR image.');
+    }
+
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return res.send(pngBuffer);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Token-only digital pass verification endpoint (no Team Name + UTR lookup by design)
+router.post('/pass/verify', joinVerifyLimiter, async (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const rawToken = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+    const payload = verifyPassPageToken(rawToken);
+    if (!payload) {
+      return res.status(403).json({
+        success: false,
+        message: 'This entry pass link is invalid or expired. Please open the link from your Payment Verified email.',
+      });
+    }
+
+    const registration = await Registration.findById(payload.id)
+      .select('teamId teamName totalMembers paymentStatus teamLead teammates checkIns')
+      .lean();
+
+    if (!registration) {
+      return res.status(404).json({
+        success: false,
+        message: 'Registration record not found.',
+      });
+    }
+
+    if (registration.paymentStatus !== 'Verified') {
+      return res.status(403).json({
+        success: false,
+        status: registration.paymentStatus,
+        message: 'Entry QR passes are released only after payment verification is complete.',
+      });
+    }
+
+    const member = getMemberDetails(registration, payload.memberIndex);
+    if (!member || !registration.teamId) {
+      return res.status(404).json({
+        success: false,
+        message: 'Member pass not found.',
+      });
+    }
+
+    const checkinToken = createCheckinToken(registration.teamId, payload.memberIndex);
+    const checkInRecord = (registration.checkIns || []).find(
+      (c) => c.memberIndex === payload.memberIndex
+    );
+
+    return res.json({
+      success: true,
+      pass: {
+        teamId: registration.teamId,
+        teamName: registration.teamName,
+        totalMembers: registration.totalMembers,
+        memberIndex: member.memberIndex,
+        memberCode: member.memberCode,
+        name: member.name,
+        role: member.role,
+        collegeName: member.collegeName,
+        rollNo: member.rollNo,
+        year: member.year,
+        checkinToken,
+        checkedIn: Boolean(checkInRecord),
+        checkedInAt: checkInRecord?.checkedInAt || null,
+      },
     });
   } catch (err) {
     return next(err);

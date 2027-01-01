@@ -11,6 +11,9 @@ const AdminPage = lazy(() =>
 const JoinPage = lazy(() =>
   import('./pages/JoinPage').then((m) => ({ default: m.JoinPage }))
 );
+const PassPage = lazy(() =>
+  import('./pages/PassPage').then((m) => ({ default: m.PassPage }))
+);
 
 function RouteFallback() {
   return (
@@ -28,6 +31,7 @@ export function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/join" element={<JoinPage />} />
+          <Route path="/pass" element={<PassPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

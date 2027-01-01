@@ -1,3 +1,10 @@
+import {
+  createCheckinToken,
+  createPassPageToken,
+  generatePassPngBuffer,
+  getMemberCode,
+} from './checkinToken.js';
+
 const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email';
 
 const escapeHtml = (value) =>
@@ -24,7 +31,7 @@ export const collectTeamRecipients = (registration) => {
   const seen = new Set();
   const recipients = [];
 
-  const addRecipient = (person, role) => {
+  const addRecipient = (person, role, memberIndex) => {
     const email = typeof person?.email === 'string' ? person.email.trim().toLowerCase() : '';
     if (!email || seen.has(email)) return;
     seen.add(email);
@@ -32,13 +39,14 @@ export const collectTeamRecipients = (registration) => {
       email,
       name: typeof person?.name === 'string' && person.name.trim() ? person.name.trim() : 'Participant',
       role,
+      memberIndex,
     });
   };
 
-  addRecipient(registration.teamLead, 'Team Lead');
+  addRecipient(registration.teamLead, 'Team Lead', 0);
   if (Array.isArray(registration.teammates)) {
     registration.teammates.forEach((member, idx) => {
-      addRecipient(member, `Member ${idx + 2}`);
+      addRecipient(member, `Member ${idx + 2}`, idx + 1);
     });
   }
 
@@ -96,6 +104,7 @@ const renderEmailShell = ({
   badgeLabel,
   rosterHtml,
   whatsappUrl = '',
+  passBlockHtml = '',
   footerNoteHtml,
 }) => {
   const safeWhatsappUrl =
@@ -188,6 +197,7 @@ const renderEmailShell = ({
                   </tr>
                   ${rosterHtml}
                 </table>
+                ${passBlockHtml}
                 ${whatsappBlockHtml}
 
                 <p style="margin:22px 0 0;font-size:13px;line-height:1.65;color:#475569;">${footerNoteHtml}</p>
@@ -283,7 +293,21 @@ const dispatchTeamEmails = async (registration, buildContent, logLabel) => {
 
   const results = await Promise.allSettled(
     recipients.map(async (recipient) => {
-      const { subject, htmlContent, textContent } = buildContent(registration, recipient);
+      const { subject, htmlContent, textContent, attachments } = await buildContent(
+        registration,
+        recipient
+      );
+
+      const payload = {
+        sender: { name: senderName, email: senderEmail },
+        to: [{ email: recipient.email, name: recipient.name }],
+        subject,
+        htmlContent,
+        textContent,
+      };
+      if (Array.isArray(attachments) && attachments.length > 0) {
+        payload.attachment = attachments;
+      }
 
       const response = await fetch(BREVO_API_URL, {
         method: 'POST',
@@ -292,14 +316,8 @@ const dispatchTeamEmails = async (registration, buildContent, logLabel) => {
           'Content-Type': 'application/json',
           Accept: 'application/json',
         },
-        body: JSON.stringify({
-          sender: { name: senderName, email: senderEmail },
-          to: [{ email: recipient.email, name: recipient.name }],
-          subject,
-          htmlContent,
-          textContent,
-        }),
-        signal: AbortSignal.timeout(8000),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(10000),
       });
 
       if (!response.ok) {
@@ -327,7 +345,7 @@ const dispatchTeamEmails = async (registration, buildContent, logLabel) => {
   return { skipped: false, sent, failed };
 };
 
-const buildStatusEmailContent = (registration, recipient, paymentStatus) => {
+const buildStatusEmailContent = async (registration, recipient, paymentStatus) => {
   const isVerified = paymentStatus === 'Verified';
   const teamId = escapeHtml(registration.teamId || '');
   const teamName = escapeHtml(registration.teamName);
@@ -342,11 +360,74 @@ const buildStatusEmailContent = (registration, recipient, paymentStatus) => {
 
   const subjectSuffix = registration.teamId ? ` (${registration.teamId})` : '';
   const subject = isVerified
-    ? `Payment Verified – Mega Project Expo 2.0 | Team ${registration.teamName}${subjectSuffix}`
+    ? `Payment Verified – Entry Pass Included | Team ${registration.teamName}${subjectSuffix}`
     : `Payment Verification Issue – Mega Project Expo 2.0 | Team ${registration.teamName}${subjectSuffix}`;
 
   const badgeLabel = isVerified ? 'Payment Verified' : 'Payment Rejected';
   const whatsappUrl = isVerified ? (process.env.WHATSAPP_GROUP_URL || '').trim() : '';
+
+  // Generate individual member QR entry pass strictly after verification
+  let passBlockHtml = '';
+  let passTextLine = '';
+  const attachments = [];
+  if (isVerified && registration.teamId && registration._id) {
+    const memberIndex = Number.isInteger(recipient.memberIndex) ? recipient.memberIndex : 0;
+    const memberCode = getMemberCode(registration.teamId, memberIndex);
+    const checkinToken = createCheckinToken(registration.teamId, memberIndex);
+    const passPageToken = createPassPageToken(registration._id, memberIndex);
+
+    if (checkinToken && passPageToken) {
+      const apiBase = (
+        process.env.API_PUBLIC_URL || 'https://projectexpo-api.vercel.app'
+      ).replace(/\/$/, '');
+      const clientBase = (process.env.CLIENT_URL || 'https://megaprojectexpo.vercel.app')
+        .split(',')[0]
+        .trim()
+        .replace(/\/$/, '');
+      const passImgUrl = `${apiBase}/api/pass/${encodeURIComponent(passPageToken)}.png`;
+      const passPageUrl = `${clientBase}/pass?token=${encodeURIComponent(passPageToken)}`;
+
+      try {
+        const pngBuffer = await generatePassPngBuffer(checkinToken);
+        if (pngBuffer) {
+          attachments.push({
+            name: `${memberCode}-entry-pass.png`,
+            content: pngBuffer.toString('base64'),
+          });
+        }
+      } catch (qrErr) {
+        console.error('QR PNG generation error for email:', qrErr.message);
+      }
+
+      passBlockHtml = `
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin-top:22px;background:#ffffff;border:2px solid #0b2253;border-radius:14px;overflow:hidden;">
+                  <tr>
+                    <td style="background:#0b2253;padding:12px 16px;text-align:center;">
+                      <p style="margin:0;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#fbbf24;">Your Personal Entry QR Pass</p>
+                      <p style="margin:4px 0 0;font-size:17px;font-weight:800;font-family:monospace;letter-spacing:0.8px;color:#ffffff;">${escapeHtml(memberCode)}</p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:18px 16px;text-align:center;">
+                      <p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#334155;">
+                        Show this QR at the registration desk on <strong>23rd February 2027</strong>. Each teammate has their own unique pass.
+                      </p>
+                      <img src="${escapeHtml(passImgUrl)}" width="210" height="210" alt="Entry QR Pass ${escapeHtml(memberCode)}" style="display:block;margin:0 auto;border:1px solid #cbd5e1;border-radius:10px;background:#ffffff;" />
+                      <p style="margin:12px 0 0;">
+                        <a href="${escapeHtml(passPageUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:11px 22px;border-radius:10px;background:#0b2253;color:#ffffff;font-size:13px;font-weight:700;text-decoration:none;">
+                          Open Digital Entry Pass &#8594;
+                        </a>
+                      </p>
+                      <p style="margin:10px 0 0;font-size:11px;color:#64748b;">
+                        A copy of your QR PNG is also attached to this email so it works offline at the venue.
+                      </p>
+                    </td>
+                  </tr>
+                </table>`;
+
+      passTextLine = `\nYour Personal Entry Pass Code: ${memberCode}\nOpen Digital Entry Pass: ${passPageUrl}\n(Your QR code PNG is also attached for offline venue check-in.)\n`;
+    }
+  }
 
   const htmlContent = renderEmailShell({
     headerSubtitle: isVerified
@@ -369,6 +450,7 @@ const buildStatusEmailContent = (registration, recipient, paymentStatus) => {
       : 'background:#fee2e2;color:#991b1b;',
     badgeLabel,
     rosterHtml,
+    passBlockHtml,
     whatsappUrl,
     footerNoteHtml: isVerified
       ? `Please keep this email and your <strong>UTR number (${utr})</strong> handy for event-day check-in. Questions? Contact us at <a href="mailto:${contactEmail}" style="color:#0b2253;font-weight:600;">${contactEmail}</a>.`
@@ -392,6 +474,7 @@ const buildStatusEmailContent = (registration, recipient, paymentStatus) => {
     '',
     'Team Roster:',
     rosterText,
+    ...(passTextLine ? [passTextLine] : []),
     ...(whatsappUrl ? ['', `Join Official WhatsApp Group: ${whatsappUrl}`] : []),
     '',
     isVerified
@@ -399,7 +482,7 @@ const buildStatusEmailContent = (registration, recipient, paymentStatus) => {
       : `Please do not pay again before checking with us. Email ${contactEmailRaw} with your team name, UTR (${registration.transactionId}), and payment proof to resolve this.`,
   ].join('\n');
 
-  return { subject, htmlContent, textContent };
+  return { subject, htmlContent, textContent, attachments };
 };
 
 export const sendRegistrationEmails = async (registration) =>
