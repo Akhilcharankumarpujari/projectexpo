@@ -236,9 +236,6 @@ export function RegisterPage() {
   const [submitErrorField, setSubmitErrorField] = useState('');
   const fileInputRef = useRef(null);
 
-  // Static official PhonePe QR (converted to crisp black-on-white with quiet zone)
-  const activeQrSrc = '/payment-qr.png';
-
   // Reserved unique Team ID shown during Step 2 payment
   const [reservedTeamId, setReservedTeamId] = useState(() =>
     isDevPaymentPreview() ? 'EXPO2-001' : ''
@@ -254,17 +251,53 @@ export function RegisterPage() {
   const [showMembers, setShowMembers] = useState(false);
   const [copiedNote, setCopiedNote] = useState(false);
 
+  // Dynamic QR default (auto-fills ₹450 & Team ID note); static PhonePe QR fallback
+  const STATIC_QR_SRC = '/payment-qr.png';
+  const [useStaticQr, setUseStaticQr] = useState(() => !UPI_ID);
+  const [dynamicQrUrl, setDynamicQrUrl] = useState('');
+  const showingDynamicQr = Boolean(UPI_ID) && !useStaticQr;
+  const activeQrSrc = showingDynamicQr ? dynamicQrUrl || STATIC_QR_SRC : STATIC_QR_SRC;
+
   // Step 3 confirmation state
   const [submittedRecord, setSubmittedRecord] = useState(() =>
     isDevConfirmedPreview() ? DEV_PREVIEW_RECORD : null
   );
   const confettiRef = useRef(null);
 
-  // Preload official PhonePe QR silently during Step 1 so Step 2 paints instantaneously
+  // Preload static official PhonePe QR silently so fallback switch is instant (0ms)
   useEffect(() => {
     const img = new Image();
-    img.src = activeQrSrc;
-  }, [activeQrSrc]);
+    img.src = STATIC_QR_SRC;
+  }, []);
+
+  // Generate dynamic UPI QR (lazy-loads qrcode so Step 1 stays ultra-light)
+  useEffect(() => {
+    if (!upiIntentUrl) {
+      setDynamicQrUrl('');
+      return undefined;
+    }
+    let active = true;
+    import('qrcode')
+      .then(({ default: QRCode }) =>
+        QRCode.toDataURL(upiIntentUrl, {
+          width: 496,
+          margin: 2,
+          color: {
+            dark: '#000000',
+            light: '#FFFFFF',
+          },
+        })
+      )
+      .then((url) => {
+        if (active) setDynamicQrUrl(url);
+      })
+      .catch(() => {
+        if (active) setUseStaticQr(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [upiIntentUrl]);
 
   // Keep synced teammate college names updated when Lead college changes
   useEffect(() => {
@@ -1391,12 +1424,16 @@ export function RegisterPage() {
                   </div>
                 </div>
 
-                {/* Compact high-contrast QR container (no nested triple borders) */}
+                {/* Compact high-contrast QR container (dynamic default + static fallback) */}
                 <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-canvas px-3 py-3 sm:p-4">
                   <div className="w-full max-w-[248px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                     <img
                       src={activeQrSrc}
-                      alt="Official PhonePe UPI Payment QR Code"
+                      alt={
+                        showingDynamicQr
+                          ? 'Dynamic UPI Payment QR Code'
+                          : 'Official PhonePe UPI Payment QR Code'
+                      }
                       width="248"
                       height="248"
                       loading="eager"
@@ -1404,6 +1441,24 @@ export function RegisterPage() {
                       className="block aspect-square w-full object-contain"
                     />
                   </div>
+
+                  {UPI_ID && (
+                    <button
+                      type="button"
+                      onClick={() => setUseStaticQr((v) => !v)}
+                      className={`mt-2.5 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold transition-colors ${
+                        showingDynamicQr
+                          ? 'border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                          : 'border border-slate-200 bg-white text-navy hover:bg-slate-50'
+                      }`}
+                    >
+                      {showingDynamicQr ? (
+                        <>Error? Try this (Static QR) →</>
+                      ) : (
+                        <>← Switch back to Dynamic QR</>
+                      )}
+                    </button>
+                  )}
 
                   <div className="mt-2.5 flex w-full flex-wrap items-center justify-between gap-2 px-1">
                     {UPI_PAYEE_NAME ? (
