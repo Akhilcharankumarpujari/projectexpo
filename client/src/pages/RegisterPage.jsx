@@ -260,6 +260,12 @@ export function RegisterPage() {
   );
   const confettiRef = useRef(null);
 
+  // Preload official PhonePe QR silently during Step 1 so Step 2 paints instantaneously
+  useEffect(() => {
+    const img = new Image();
+    img.src = activeQrSrc;
+  }, [activeQrSrc]);
+
   // Keep synced teammate college names updated when Lead college changes
   useEffect(() => {
     setTeammateSlots((prev) =>
@@ -1393,6 +1399,8 @@ export function RegisterPage() {
                       alt="Official PhonePe UPI Payment QR Code"
                       width="248"
                       height="248"
+                      loading="eager"
+                      fetchPriority="high"
                       className="block aspect-square w-full object-contain"
                     />
                   </div>
