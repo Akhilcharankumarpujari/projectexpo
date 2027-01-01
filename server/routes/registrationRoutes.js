@@ -9,7 +9,12 @@ import {
   validateTeamName,
 } from '../utils/validation.js';
 import { sendRegistrationEmails } from '../utils/email.js';
-import { createJoinToken, verifyJoinToken } from '../utils/joinToken.js';
+import {
+  createJoinToken,
+  createTeamIdToken,
+  verifyJoinToken,
+  verifyTeamIdToken,
+} from '../utils/joinToken.js';
 
 const router = express.Router();
 
@@ -102,6 +107,18 @@ router.get('/register/check-team-name', checkTeamNameLimiter, async (req, res, n
   }
 });
 
+// Reserve a unique Team ID when a team advances to the payment step (Step 2)
+router.post('/register/reserve-team-id', checkTeamNameLimiter, async (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const teamId = await getNextTeamId();
+    const teamIdToken = createTeamIdToken(teamId);
+    return res.json({ success: true, teamId, teamIdToken });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.post('/register', registerLimiter, (req, res, next) => {
   uploadScreenshot(req, res, async (uploadErr) => {
     if (uploadErr) {
@@ -170,7 +187,16 @@ router.post('/register', registerLimiter, (req, res, next) => {
 
       const configuredFee = Number(process.env.REGISTRATION_FEE);
       const amountPaid = Number.isFinite(configuredFee) && configuredFee > 0 ? configuredFee : 450;
-      const teamId = await getNextTeamId();
+
+      // Reuse reserved Team ID only if its HMAC token is valid and unused
+      let teamId = verifyTeamIdToken(req.body.teamIdToken);
+      if (teamId) {
+        const alreadyTaken = await Registration.exists({ teamId });
+        if (alreadyTaken) teamId = null;
+      }
+      if (!teamId) {
+        teamId = await getNextTeamId();
+      }
 
       const registration = await Registration.create({
         teamId,
