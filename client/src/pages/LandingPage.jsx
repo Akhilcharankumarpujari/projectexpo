@@ -25,6 +25,7 @@ import {
   BrainCircuit,
 } from 'lucide-react';
 import { ExpoTitle } from '../components/BrandMark';
+import { useLenis } from '../hooks/useLenis';
 import { AuroraText } from '../components/ui/aurora-text';
 import { RetroGrid } from '../components/ui/retro-grid';
 import { CountdownTimer } from '../components/CountdownTimer';
@@ -374,19 +375,58 @@ vec3 surface(vec2 p) {
 // Plays hero entrance animations once per page load (skips on in-app Back/Home navigation).
 let heroIntroPlayed = false;
 
-export function LandingPage() {
-  const [playHeroIntro] = useState(() => !heroIntroPlayed);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [showNavRegister, setShowNavRegister] = useState(false);
+// Isolated scroll-aware navbar CTA so scrolling past 140px never re-renders the full LandingPage.
+function NavRegisterLink({ variant = 'desktop' }) {
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => {
-      setShowNavRegister(window.scrollY > 140);
-    };
+    const onScroll = () => setVisible(window.scrollY > 140);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  if (variant === 'mobile') {
+    return (
+      <Link
+        to="/register"
+        aria-hidden={!visible}
+        tabIndex={visible ? 0 : -1}
+        className={`inline-flex items-center gap-1 rounded-xl bg-navy px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-all duration-300 hover:bg-navy-hover ${
+          visible
+            ? 'translate-x-0 scale-100 opacity-100'
+            : 'pointer-events-none translate-x-2 scale-95 opacity-0'
+        }`}
+      >
+        Register
+        <ArrowRight className="h-3.5 w-3.5" />
+      </Link>
+    );
+  }
+
+  return (
+    <Link
+      to="/register"
+      aria-hidden={!visible}
+      tabIndex={visible ? 0 : -1}
+      className={`btn-shimmer btn-cta-glow inline-flex items-center gap-1.5 rounded-xl bg-navy px-4 py-2 text-sm font-bold text-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-navy-hover ${
+        visible
+          ? 'translate-y-0 scale-100 opacity-100'
+          : 'pointer-events-none -translate-y-1 scale-95 opacity-0'
+      }`}
+    >
+      <span className="relative z-10 inline-flex items-center gap-1.5">
+        Register Now
+        <ArrowRight className="h-4 w-4" />
+      </span>
+    </Link>
+  );
+}
+
+export function LandingPage() {
+  useLenis();
+  const [playHeroIntro] = useState(() => !heroIntroPlayed);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     if (heroIntroPlayed) return undefined;
@@ -431,37 +471,11 @@ export function LandingPage() {
                   {link.label}
                 </a>
               ))}
-              <Link
-                to="/register"
-                aria-hidden={!showNavRegister}
-                tabIndex={showNavRegister ? 0 : -1}
-                className={`btn-shimmer btn-cta-glow inline-flex items-center gap-1.5 rounded-xl bg-navy px-4 py-2 text-sm font-bold text-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-navy-hover ${
-                  showNavRegister
-                    ? 'translate-y-0 scale-100 opacity-100'
-                    : 'pointer-events-none -translate-y-1 scale-95 opacity-0'
-                }`}
-              >
-                <span className="relative z-10 inline-flex items-center gap-1.5">
-                  Register Now
-                  <ArrowRight className="h-4 w-4" />
-                </span>
-              </Link>
+              <NavRegisterLink variant="desktop" />
             </nav>
 
             <div className="flex shrink-0 items-center gap-1.5 md:hidden">
-              <Link
-                to="/register"
-                aria-hidden={!showNavRegister}
-                tabIndex={showNavRegister ? 0 : -1}
-                className={`inline-flex items-center gap-1 rounded-xl bg-navy px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-all duration-300 hover:bg-navy-hover ${
-                  showNavRegister
-                    ? 'translate-x-0 scale-100 opacity-100'
-                    : 'pointer-events-none translate-x-2 scale-95 opacity-0'
-                }`}
-              >
-                Register
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+              <NavRegisterLink variant="mobile" />
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
@@ -709,7 +723,7 @@ export function LandingPage() {
         </div>
 
         {/* Features & Interactive Innovation Tracks */}
-        <section id="features" className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:py-24">
+        <section id="features" className="section-cv mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:py-24">
           <div className="mx-auto max-w-2xl text-center">
             <span className="inline-block rounded-full bg-navy-soft px-3.5 py-1 text-xs font-bold uppercase tracking-[0.15em] text-navy">
               Why Participate
@@ -837,7 +851,7 @@ export function LandingPage() {
         {/* Requirements & Guidelines */}
         <section
           id="requirements"
-          className="border-y border-slate-200/80 bg-white py-14 sm:py-20 lg:py-24"
+          className="section-cv border-y border-slate-200/80 bg-white py-14 sm:py-20 lg:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="mx-auto max-w-2xl text-center">
@@ -914,7 +928,7 @@ export function LandingPage() {
         </section>
 
         {/* Project Expo 1.0 Photo Gallery */}
-        <section id="gallery" className="mx-auto max-w-6xl px-4 pb-12 pt-8 sm:px-6 sm:pb-16 sm:pt-14 lg:pb-20 lg:pt-16">
+        <section id="gallery" className="section-cv mx-auto max-w-6xl px-4 pb-12 pt-8 sm:px-6 sm:pb-16 sm:pt-14 lg:pb-20 lg:pt-16">
           <div className="mx-auto max-w-2xl text-center">
             <span className="inline-block rounded-full bg-navy-soft px-3.5 py-1 text-xs font-bold uppercase tracking-[0.15em] text-navy">
               Throwback Moments
