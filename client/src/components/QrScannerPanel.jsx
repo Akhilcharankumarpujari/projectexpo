@@ -116,12 +116,16 @@ export function QrScannerPanel({ onScan, disabled = false }) {
           setScannerEngine('Compatible');
         }
 
+        let frameCount = 0;
+        let cachedCtx = null;
+
         const scanLoop = async (ts) => {
           if (cancelled) return;
           const v = videoRef.current;
-          // Throttle decode pass to ~10 Hz (plenty fast, saves phone battery)
-          if (v && v.readyState >= 2 && ts - lastDecodeAt >= 100) {
+          // Pause decoding while tab is hidden; throttle to ~10 Hz to keep phones cool
+          if (!document.hidden && v && v.readyState >= 2 && ts - lastDecodeAt >= 100) {
             lastDecodeAt = ts;
+            frameCount += 1;
             try {
               if (detector) {
                 const codes = await detector.detect(v);
@@ -130,18 +134,30 @@ export function QrScannerPanel({ onScan, disabled = false }) {
                 }
               } else if (jsQR) {
                 const canvas = canvasRef.current;
-                if (canvas) {
-                  const targetW = Math.min(640, v.videoWidth || 480);
-                  const ratio = v.videoWidth ? targetW / v.videoWidth : 1;
-                  const targetH = Math.max(1, Math.round((v.videoHeight || 360) * ratio));
-                  if (canvas.width !== targetW || canvas.height !== targetH) {
-                    canvas.width = targetW;
-                    canvas.height = targetH;
+                if (canvas && v.videoWidth && v.videoHeight) {
+                  if (!cachedCtx) {
+                    cachedCtx = canvas.getContext('2d', { willReadFrequently: true });
                   }
-                  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-                  if (ctx) {
-                    ctx.drawImage(v, 0, 0, targetW, targetH);
-                    const imgData = ctx.getImageData(0, 0, targetW, targetH);
+                  if (cachedCtx) {
+                    // Center-crop to the aiming guide (~67% fewer pixels/frame for faster locks);
+                    // run a full-frame pass every 4th tick as fallback.
+                    const fullPass = frameCount % 4 === 0;
+                    const vw = v.videoWidth;
+                    const vh = v.videoHeight;
+                    const cropSize = Math.min(vw, vh) * 0.68;
+                    const sx = fullPass ? 0 : Math.round((vw - cropSize) * 0.5);
+                    const sy = fullPass ? 0 : Math.round((vh - cropSize) * 0.5);
+                    const sw = fullPass ? vw : Math.round(cropSize);
+                    const sh = fullPass ? vh : Math.round(cropSize);
+                    const targetW = fullPass ? Math.min(560, sw) : Math.min(340, sw);
+                    const targetH = Math.max(1, Math.round((sh * targetW) / sw));
+
+                    if (canvas.width !== targetW || canvas.height !== targetH) {
+                      canvas.width = targetW;
+                      canvas.height = targetH;
+                    }
+                    cachedCtx.drawImage(v, sx, sy, sw, sh, 0, 0, targetW, targetH);
+                    const imgData = cachedCtx.getImageData(0, 0, targetW, targetH);
                     const result = jsQR(imgData.data, targetW, targetH, {
                       inversionAttempts: 'dontInvert',
                     });

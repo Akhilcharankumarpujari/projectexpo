@@ -92,7 +92,13 @@ const getTeamMembersList = (reg) => {
   return list;
 };
 
-export function CheckInDeskPanel({ adminKey, onRegistrationUpdated, onPrintSheet, setToast }) {
+export function CheckInDeskPanel({
+  adminKey,
+  allRegistrations = [],
+  onRegistrationUpdated,
+  onPrintSheet,
+  setToast,
+}) {
   const [processing, setProcessing] = useState(false);
   const [lastResult, setLastResult] = useState(null);
   const [recentScans, setRecentScans] = useState([]);
@@ -250,7 +256,8 @@ export function CheckInDeskPanel({ adminKey, onRegistrationUpdated, onPrintSheet
     }
   };
 
-  // Live debounced search for forgotten-QR / camera-fallback desk lookup
+  // Hybrid instant search: shows 0ms local matches immediately, then confirms fresh server data
+  // with AbortController cancellation so rapid typing never flashes stale results.
   useEffect(() => {
     const q = manualQuery.trim();
     if (!q) {
@@ -259,30 +266,61 @@ export function CheckInDeskPanel({ adminKey, onRegistrationUpdated, onPrintSheet
       return undefined;
     }
 
-    let cancelled = false;
+    const ql = q.toLowerCase();
+    const localMatches = allRegistrations.filter((reg) => {
+      if (reg.teamId?.toLowerCase().includes(ql)) return true;
+      if (reg.teamName?.toLowerCase().includes(ql)) return true;
+      if (reg.transactionId?.toLowerCase().includes(ql)) return true;
+      const lead = reg.teamLead || {};
+      if (
+        lead.name?.toLowerCase().includes(ql) ||
+        lead.rollNo?.toLowerCase().includes(ql) ||
+        lead.phone?.toLowerCase().includes(ql) ||
+        lead.email?.toLowerCase().includes(ql)
+      ) {
+        return true;
+      }
+      if (
+        (reg.teammates || []).some(
+          (m) =>
+            m?.name?.toLowerCase().includes(ql) ||
+            m?.phone?.toLowerCase().includes(ql) ||
+            m?.email?.toLowerCase().includes(ql)
+        )
+      ) {
+        return true;
+      }
+      return (reg.checkIns || []).some((c) => c?.memberCode?.toLowerCase().includes(ql));
+    });
+    if (localMatches.length > 0) {
+      setManualTeams(localMatches);
+    }
+
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setManualLoading(true);
       try {
-        const params = new URLSearchParams({ search: q, status: 'All' });
+        const params = new URLSearchParams({ search: q, status: 'All', includeStats: '0' });
         const res = await fetch(buildApiUrl(`/api/admin/registrations?${params.toString()}`), {
           headers: { 'x-admin-key': adminKey },
+          signal: controller.signal,
         });
         const data = await res.json().catch(() => ({}));
-        if (!cancelled && res.ok) {
+        if (res.ok) {
           setManualTeams(data.registrations || []);
         }
-      } catch {
-        // Ignore transient search error
+      } catch (err) {
+        if (err.name === 'AbortError') return;
       } finally {
-        if (!cancelled) setManualLoading(false);
+        if (!controller.signal.aborted) setManualLoading(false);
       }
-    }, 260);
+    }, 220);
 
     return () => {
-      cancelled = true;
+      controller.abort();
       clearTimeout(timer);
     };
-  }, [manualQuery, adminKey]);
+  }, [manualQuery, adminKey, allRegistrations]);
 
   const bannerTone =
     lastResult?.outcome === 'checked_in'

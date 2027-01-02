@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -184,6 +184,7 @@ export function AdminPage() {
   const [exporting, setExporting] = useState(false);
 
   const [teamModal, setTeamModal] = useState(null);
+  const fetchAbortRef = useRef(null);
   const [screenshotModal, setScreenshotModal] = useState(null);
   const [screenshotBlobUrl, setScreenshotBlobUrl] = useState('');
   const [screenshotLoading, setScreenshotLoading] = useState(false);
@@ -300,17 +301,25 @@ export function AdminPage() {
     }
   }, [verifyAdminKey]);
 
-  const fetchRegistrations = useCallback(async () => {
+  const fetchRegistrations = useCallback(async (forceStats = false) => {
     if (isDevAdminPreview() || !isAuthenticated || !adminKey) return;
+    if (fetchAbortRef.current) fetchAbortRef.current.abort();
+    const controller = new AbortController();
+    fetchAbortRef.current = controller;
+
     setLoadingList(true);
     try {
       const params = new URLSearchParams();
       if (statusFilter !== 'All') params.set('status', statusFilter);
       if (debouncedSearch) params.set('search', debouncedSearch);
+      // Skip redundant full-collection $group aggregation when only filtering/searching
+      if (!forceStats && (debouncedSearch || statusFilter !== 'All')) {
+        params.set('includeStats', '0');
+      }
 
       const res = await fetch(
         buildApiUrl(`/api/admin/registrations?${params.toString()}`),
-        { headers: { 'x-admin-key': adminKey } }
+        { headers: { 'x-admin-key': adminKey }, signal: controller.signal }
       );
       const data = await res.json().catch(() => ({}));
       if (res.status === 401) {
@@ -326,9 +335,12 @@ export function AdminPage() {
       setRegistrations(data.registrations || []);
       if (data.stats) setStats(data.stats);
     } catch (err) {
+      if (err.name === 'AbortError') return;
       setToast({ type: 'error', message: err.message || 'Could not load registrations.' });
     } finally {
-      setLoadingList(false);
+      if (fetchAbortRef.current === controller) {
+        setLoadingList(false);
+      }
     }
   }, [adminKey, isAuthenticated, statusFilter, debouncedSearch]);
 
@@ -621,7 +633,7 @@ export function AdminPage() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={fetchRegistrations}
+              onClick={() => fetchRegistrations(true)}
               disabled={loadingList}
               title="Refresh registrations"
               className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-navy hover:bg-slate-50"
@@ -703,6 +715,7 @@ export function AdminPage() {
           <div className="no-print">
             <CheckInDeskPanel
               adminKey={adminKey}
+              allRegistrations={registrations}
               onRegistrationUpdated={handleRegistrationUpdated}
               onPrintSheet={handlePrintSheet}
               setToast={setToast}

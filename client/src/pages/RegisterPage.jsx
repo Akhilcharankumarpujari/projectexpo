@@ -529,19 +529,76 @@ export function RegisterPage() {
     }
   };
 
-  const processSelectedFile = (file) => {
-    if (!file) return;
-    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+  // Silently downscale/compress oversized mobile screenshots so uploads are faster
+  // and MongoDB Atlas storage stretches ~3x further while keeping text razor-sharp.
+  const compressScreenshot = (file) =>
+    new Promise((resolve) => {
+      if (file.size <= 850 * 1024) {
+        resolve(file);
+        return;
+      }
+      const img = new Image();
+      const objUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(objUrl);
+        const MAX_DIM = 1400;
+        const scale = Math.min(1, MAX_DIM / Math.max(img.width || 1, img.height || 1));
+        const targetW = Math.max(1, Math.round((img.width || 1) * scale));
+        const targetH = Math.max(1, Math.round((img.height || 1) * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(file);
+          return;
+        }
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        canvas.toBlob(
+          (blob) => {
+            if (!blob || blob.size >= file.size) {
+              resolve(file);
+              return;
+            }
+            const baseName = file.name.replace(/\.[^.]+$/, '') || 'payment-proof';
+            resolve(new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' }));
+          },
+          'image/jpeg',
+          0.84
+        );
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        resolve(file);
+      };
+      img.src = objUrl;
+    });
+
+  const processSelectedFile = async (rawFile) => {
+    if (!rawFile) return;
+    if (!ALLOWED_IMAGE_TYPES.includes(rawFile.type)) {
       setErrors((prev) => ({
         ...prev,
         screenshot: 'Only JPG, PNG, or WebP images are allowed.',
       }));
       return;
     }
+    if (rawFile.size > 10 * 1024 * 1024) {
+      setErrors((prev) => ({
+        ...prev,
+        screenshot: 'File is too large. Please select an image under 10 MB.',
+      }));
+      return;
+    }
+
+    const file = await compressScreenshot(rawFile);
+
     if (file.size > MAX_FILE_BYTES) {
       setErrors((prev) => ({
         ...prev,
-        screenshot: 'File is too large. Maximum allowed size is 2 MB.',
+        screenshot: 'File is still over 2 MB. Please crop or take a smaller screenshot.',
       }));
       return;
     }
