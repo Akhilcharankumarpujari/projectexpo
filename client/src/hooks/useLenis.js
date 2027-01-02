@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import Lenis from 'lenis';
+import 'lenis/dist/lenis.css';
 
 /**
- * Silky desktop smooth scrolling via Lenis while keeping native 120Hz touch momentum
- * intact on phones (`syncTouch: false`). Respects `prefers-reduced-motion`, pauses in
- * hidden tabs, avoids CSS `scroll-smooth` conflicts, and intercepts `#anchor` links.
+ * Silky desktop & mobile smooth scrolling via Lenis.
+ * Respects `prefers-reduced-motion`, pauses in hidden tabs, avoids CSS `scroll-smooth`
+ * conflicts, and smoothly intercepts `#anchor` links.
  */
 export function useLenis() {
   useEffect(() => {
@@ -18,10 +19,13 @@ export function useLenis() {
     if (hadScrollSmooth) html.classList.remove('scroll-smooth');
 
     const lenis = new Lenis({
-      lerp: 0.09,
+      lerp: 0.075,
       smoothWheel: true,
-      syncTouch: false,
+      syncTouch: true,
+      syncTouchLerp: 0.055,
+      touchMultiplier: 1.2,
       wheelMultiplier: 0.95,
+      touchInertiaExponent: 1.8,
     });
 
     let rafId = 0;

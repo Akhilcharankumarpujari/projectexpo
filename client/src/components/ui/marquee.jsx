@@ -192,6 +192,7 @@ export function Marquee({
     if (!s.axis && (Math.abs(totalDx) > 5 || Math.abs(totalDy) > 5)) {
       s.axis = Math.abs(totalDx) >= Math.abs(totalDy) ? 'x' : 'y';
       if (s.axis === 'x') {
+        containerRef.current?.setAttribute('data-lenis-prevent-touch', '');
         containerRef.current?.setPointerCapture?.(e.pointerId);
       } else {
         // Vertical scroll gesture — release immediately so the page scrolls naturally
@@ -221,6 +222,7 @@ export function Marquee({
   const endDrag = (e) => {
     const s = stateRef.current;
     if (s.pointerId !== e.pointerId) return;
+    containerRef.current?.removeAttribute('data-lenis-prevent-touch');
     if (containerRef.current?.hasPointerCapture?.(e.pointerId)) {
       containerRef.current.releasePointerCapture(e.pointerId);
     }
