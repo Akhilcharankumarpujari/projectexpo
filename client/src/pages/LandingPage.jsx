@@ -301,12 +301,16 @@ function FeatureCard({ feature, index }) {
     <div
       ref={ref}
       style={{ transitionDelay: `${(index % 3) * 80}ms` }}
-      className={`reveal group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-[#0B2253]/30 hover:shadow-card-hover sm:p-6 ${
+      className={`reveal group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-card transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:border-[#0B2253]/30 hover:shadow-card-hover sm:p-6 ${
         inView ? 'is-visible' : ''
       }`}
     >
-      {<ShineBorder active={inView} shineColor={['#A07CFE', '#FE8FB5', '#FFBE7B']} style={{ animationDelay: `${index * -1.2}s` }} />}
-      <div className="flex items-center gap-3.5">
+      <ShineBorder
+        active={inView}
+        shineColor={['#A07CFE', '#FE8FB5', '#FFBE7B']}
+        delay={index * -1.2}
+      />
+      <div className="relative z-10 flex items-center gap-3.5">
         <div
           className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-105 ${feature.accent}`}
         >
@@ -314,7 +318,9 @@ function FeatureCard({ feature, index }) {
         </div>
         <h3 className="text-base font-bold leading-snug text-navy">{feature.title}</h3>
       </div>
-      <p className="mt-3 text-sm leading-relaxed text-slate-600">{feature.description}</p>
+      <p className="relative z-10 mt-3 text-sm leading-relaxed text-slate-600">
+        {feature.description}
+      </p>
     </div>
   );
 }
@@ -327,22 +333,25 @@ function RequirementCard({ item, index }) {
     <div
       ref={ref}
       style={{ transitionDelay: `${(index % 3) * 75}ms` }}
-      className={`reveal group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-canvas p-5 transition-all duration-300 hover:-translate-y-1 hover:border-[#0B2253]/30 hover:bg-white hover:shadow-card-hover sm:p-6 ${
+      className={`reveal group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-canvas p-5 transition-[transform,box-shadow,border-color,background-color] duration-300 hover:-translate-y-1 hover:border-[#0B2253]/30 hover:bg-white hover:shadow-card-hover sm:p-6 ${
         inView ? 'is-visible' : ''
       }`}
     >
       <ShineBorder
         active={inView}
         shineColor="black"
-        style={{ animationDelay: `${index * -1.3}s` }}
+        innerClassName="bg-canvas group-hover:bg-white"
+        delay={index * -1.3}
       />
-      <div className="flex items-center gap-3.5">
+      <div className="relative z-10 flex items-center gap-3.5">
         <div className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-navy shadow-sm ring-1 ring-slate-200 transition-transform duration-300 group-hover:scale-105">
           <Icon className="h-5 w-5" />
         </div>
         <h3 className="text-base font-bold leading-snug text-navy">{item.title}</h3>
       </div>
-      <p className="mt-3 text-sm leading-relaxed text-slate-600">{item.description}</p>
+      <p className="relative z-10 mt-3 text-sm leading-relaxed text-slate-600">
+        {item.description}
+      </p>
     </div>
   );
 }

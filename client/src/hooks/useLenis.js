@@ -21,11 +21,9 @@ export function useLenis() {
     const lenis = new Lenis({
       lerp: 0.075,
       smoothWheel: true,
-      syncTouch: true,
-      syncTouchLerp: 0.055,
-      touchMultiplier: 1.2,
+      // Keep native hardware-composited touch scrolling on mobile (avoids main-thread lag)
+      syncTouch: false,
       wheelMultiplier: 0.95,
-      touchInertiaExponent: 1.8,
     });
 
     let rafId = 0;

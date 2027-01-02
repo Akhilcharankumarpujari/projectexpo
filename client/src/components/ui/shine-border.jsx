@@ -1,16 +1,16 @@
 /**
- * GPU-composited ShineBorder (zero extra dependencies, zero main-thread repaints).
- * Animates ONLY `transform: rotate(...)` on a conic-gradient layer inside a static
- * border mask — looks identical to Magic UI ShineBorder while running at 60/120 FPS
- * on mobile & desktop without triggering gradient/mask re-rasterization per frame.
+ * Ultra-fast ShineBorder with ZERO CSS mask-composite offscreen buffers.
+ * Uses a spinning conic-gradient behind an inset rounded surface cover so the
+ * effect runs 100% on the GPU compositor at 60/120 FPS on mobile & desktop.
  */
 export function ShineBorder({
   borderWidth = 2,
   duration = 8,
+  delay = 0,
   shineColor = ['#A07CFE', '#FE8FB5', '#FFBE7B'],
+  innerClassName = 'bg-white',
   active = true,
   className = '',
-  style = {},
 }) {
   const colorList = Array.isArray(shineColor) ? shineColor : [shineColor];
   const gradientStops =
@@ -21,24 +21,21 @@ export function ShineBorder({
   return (
     <div
       aria-hidden="true"
-      style={{
-        padding: `${borderWidth}px`,
-        mask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-        WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-        WebkitMaskComposite: 'xor',
-        maskComposite: 'exclude',
-        contain: 'strict',
-        ...style,
-      }}
-      className={`pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-[inherit] ${className}`}
+      style={{ contain: 'strict' }}
+      className={`pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[inherit] ${className}`}
     >
       <div
         style={{
           backgroundImage: `conic-gradient(from 0deg, ${gradientStops})`,
           animationDuration: `${duration}s`,
+          animationDelay: `${delay}s`,
           animationPlayState: active ? 'running' : 'paused',
         }}
         className="animate-shine-border absolute left-1/2 top-1/2 aspect-square w-[160%] will-change-transform"
+      />
+      <div
+        style={{ inset: `${borderWidth}px` }}
+        className={`absolute rounded-[inherit] transition-colors duration-300 ${innerClassName}`}
       />
     </div>
   );

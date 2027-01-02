@@ -21,7 +21,7 @@ function PhotoCard({ photo, onClick }) {
           draggable="false"
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
-        <span className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-navy opacity-0 shadow-sm backdrop-blur transition-opacity duration-200 group-hover:opacity-100">
+        <span className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-navy opacity-0 shadow-sm transition-opacity duration-200 group-hover:opacity-100">
           <Expand className="h-3.5 w-3.5" />
         </span>
       </div>

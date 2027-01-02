@@ -16,6 +16,10 @@ export function Meteors({
 }) {
   const containerRef = useRef(null);
   const [active, setActive] = useState(true);
+  const effectiveCount =
+    typeof window !== 'undefined' && window.innerWidth < 640
+      ? Math.max(4, Math.ceil(number * 0.55))
+      : number;
 
   useEffect(() => {
     const el = containerRef.current;
@@ -42,7 +46,7 @@ export function Meteors({
 
   const meteors = useMemo(
     () =>
-      Array.from({ length: number }, (_, idx) => {
+      Array.from({ length: effectiveCount }, (_, idx) => {
         // Deterministic hash so SSR/re-renders never jump
         const seed1 = Math.sin(idx * 12.9898 + 1.23) * 43758.5453;
         const seed2 = Math.sin(idx * 78.233 + 4.56) * 43758.5453;
@@ -60,7 +64,7 @@ export function Meteors({
           length: `${minLength + Math.round(r2 * Math.max(0, maxLength - minLength))}px`,
         };
       }),
-    [number, minLength, maxLength, maxDelay, minDuration, durationSpread]
+    [effectiveCount, minLength, maxLength, maxDelay, minDuration, durationSpread]
   );
 
   return (
@@ -80,7 +84,7 @@ export function Meteors({
             animationDuration: m.duration,
             animationPlayState: active ? 'running' : 'paused',
           }}
-          className="animate-meteor absolute h-[2px] w-[2px] rounded-full bg-white shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_0_6px_rgba(253,230,138,0.65)]"
+          className="animate-meteor absolute h-[2px] w-[2px] rounded-full bg-white sm:shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_0_6px_rgba(253,230,138,0.65)]"
         >
           <span
             style={{ width: m.length }}

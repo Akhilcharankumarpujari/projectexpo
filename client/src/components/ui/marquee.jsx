@@ -252,6 +252,7 @@ export function Marquee({
     >
       <div
         ref={trackRef}
+        style={{ contain: 'layout style' }}
         className="flex w-max shrink-0 flex-row will-change-transform [gap:var(--gap)]"
       >
         {Array.from({ length: repeat }, (_, i) => (
