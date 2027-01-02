@@ -78,6 +78,7 @@ registrationSchema.pre('validate', function syncNormalizedTeamName(next) {
   next();
 });
 
+registrationSchema.index({ createdAt: -1 });
 registrationSchema.index({ paymentStatus: 1, createdAt: -1 });
 registrationSchema.index({ 'teamLead.rollNo': 1 });
 registrationSchema.index({ 'checkIns.memberCode': 1 });

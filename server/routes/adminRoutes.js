@@ -34,7 +34,8 @@ const buildFilterQuery = ({ search, status }) => {
   }
 
   if (search && typeof search === 'string' && search.trim()) {
-    const regex = new RegExp(escapeRegex(search.trim()), 'i');
+    const trimmed = search.trim().slice(0, 64);
+    const regex = new RegExp(escapeRegex(trimmed), 'i');
     query.$or = [
       { teamId: regex },
       { teamName: regex },
@@ -113,17 +114,18 @@ router.get('/registrations', adminAuth, async (req, res, next) => {
       search: req.query.search,
       status: req.query.status,
     });
+    const includeStats = req.query.includeStats !== '0';
 
-    const [registrations, stats] = await Promise.all([
-      Registration.find(filter).sort({ createdAt: -1 }).lean(),
-      computeStats(),
-    ]);
+    if (includeStats) {
+      const [registrations, stats] = await Promise.all([
+        Registration.find(filter).sort({ createdAt: -1 }).lean(),
+        computeStats(),
+      ]);
+      return res.json({ success: true, registrations, stats });
+    }
 
-    return res.json({
-      success: true,
-      registrations,
-      stats,
-    });
+    const registrations = await Registration.find(filter).sort({ createdAt: -1 }).lean();
+    return res.json({ success: true, registrations });
   } catch (err) {
     return next(err);
   }

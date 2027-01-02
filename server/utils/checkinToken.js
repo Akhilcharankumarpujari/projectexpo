@@ -163,9 +163,21 @@ export const verifyPassPageToken = (token) => {
   }
 };
 
+const MAX_PNG_CACHE_SIZE = 150;
+const pngCache = new Map();
+
 export const generatePassPngBuffer = async (checkinToken) => {
   if (!checkinToken) return null;
-  return QRCode.toBuffer(checkinToken, {
+
+  const cached = pngCache.get(checkinToken);
+  if (cached) {
+    // Refresh insertion order for true LRU eviction
+    pngCache.delete(checkinToken);
+    pngCache.set(checkinToken, cached);
+    return cached;
+  }
+
+  const buffer = await QRCode.toBuffer(checkinToken, {
     type: 'png',
     width: 360,
     margin: 2,
@@ -175,4 +187,12 @@ export const generatePassPngBuffer = async (checkinToken) => {
       light: '#FFFFFF',
     },
   });
+
+  if (pngCache.size >= MAX_PNG_CACHE_SIZE) {
+    const oldestKey = pngCache.keys().next().value;
+    if (oldestKey !== undefined) pngCache.delete(oldestKey);
+  }
+  pngCache.set(checkinToken, buffer);
+
+  return buffer;
 };
