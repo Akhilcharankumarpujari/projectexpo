@@ -118,11 +118,24 @@ export function Marquee({
     };
 
     const startLoop = () => {
-      if (!rafId && inView) {
+      if (!rafId && inView && !document.hidden) {
         lastNow = performance.now();
         rafId = requestAnimationFrame(tick);
       }
     };
+
+    const stopLoop = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) stopLoop();
+      else startLoop();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
 
     const hostEl = containerRef.current;
     const io =
@@ -133,9 +146,8 @@ export function Marquee({
               if (inView) {
                 measure();
                 startLoop();
-              } else if (rafId) {
-                cancelAnimationFrame(rafId);
-                rafId = 0;
+              } else {
+                stopLoop();
               }
             },
             { rootMargin: '140px 0px' }
@@ -150,7 +162,8 @@ export function Marquee({
     }
 
     return () => {
-      if (rafId) cancelAnimationFrame(rafId);
+      stopLoop();
+      document.removeEventListener('visibilitychange', onVisibility);
       io?.disconnect();
       ro?.disconnect();
     };

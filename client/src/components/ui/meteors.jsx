@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 /**
  * Magic UI-style Meteors (zero extra dependencies).
- * Uses deterministic pseudo-random positions so renders stay stable without flicker.
+ * Deterministic positions + pauses animation offscreen / in hidden tabs to save GPU work.
  */
 export function Meteors({
   number = 24,
@@ -14,6 +14,32 @@ export function Meteors({
   minDuration = 2.8,
   durationSpread = 3.4,
 }) {
+  const containerRef = useRef(null);
+  const [active, setActive] = useState(true);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+
+    let inView = true;
+    const sync = () => setActive(inView && !document.hidden);
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        inView = entry.isIntersecting;
+        sync();
+      },
+      { rootMargin: '120px 0px' }
+    );
+    io.observe(el);
+    document.addEventListener('visibilitychange', sync);
+
+    return () => {
+      io.disconnect();
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, []);
+
   const meteors = useMemo(
     () =>
       Array.from({ length: number }, (_, idx) => {
@@ -39,6 +65,7 @@ export function Meteors({
 
   return (
     <div
+      ref={containerRef}
       aria-hidden="true"
       style={{ '--meteor-travel': `-${Math.abs(travel)}px` }}
       className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`}
@@ -51,6 +78,7 @@ export function Meteors({
             left: m.left,
             animationDelay: m.delay,
             animationDuration: m.duration,
+            animationPlayState: active ? 'running' : 'paused',
           }}
           className="animate-meteor absolute h-[2px] w-[2px] rounded-full bg-white shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_0_6px_rgba(253,230,138,0.65)]"
         >

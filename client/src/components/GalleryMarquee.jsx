@@ -14,6 +14,8 @@ function PhotoCard({ photo, onClick }) {
         <img
           src={photo.src}
           alt={photo.title}
+          width="340"
+          height="212"
           loading="lazy"
           decoding="async"
           draggable="false"

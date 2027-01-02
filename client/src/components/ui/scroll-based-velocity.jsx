@@ -133,11 +133,24 @@ export function ScrollVelocityRow({
     };
 
     const startLoop = () => {
-      if (!rafId && inView) {
+      if (!rafId && inView && !document.hidden) {
         lastTime = performance.now();
         rafId = requestAnimationFrame(tick);
       }
     };
+
+    const stopLoop = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) stopLoop();
+      else startLoop();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
 
     const el = rootRef.current;
     const observer =
@@ -147,9 +160,8 @@ export function ScrollVelocityRow({
               inView = entry.isIntersecting;
               if (inView) {
                 startLoop();
-              } else if (rafId) {
-                cancelAnimationFrame(rafId);
-                rafId = 0;
+              } else {
+                stopLoop();
               }
             },
             { rootMargin: '80px 0px' }
@@ -163,7 +175,8 @@ export function ScrollVelocityRow({
     }
 
     return () => {
-      if (rafId) cancelAnimationFrame(rafId);
+      stopLoop();
+      document.removeEventListener('visibilitychange', onVisibility);
       observer?.disconnect();
     };
   }, [baseVelocity, direction, getVelocity, reducedMotion]);

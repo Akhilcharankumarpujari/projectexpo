@@ -273,11 +273,23 @@ export function RippleButtonShader({
     const resize = () => {
       const rect = host.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = Math.max(rect.width, 1);
-      height = Math.max(rect.height, 1);
-      cachedRadius = parseFloat(getComputedStyle(host).borderTopLeftRadius) || borderRadius;
-      const targetW = Math.round(width * dpr);
-      const targetH = Math.round(height * dpr);
+      const nextW = Math.max(rect.width, 1);
+      const nextH = Math.max(rect.height, 1);
+      const nextRadius = parseFloat(getComputedStyle(host).borderTopLeftRadius) || borderRadius;
+      const targetW = Math.round(nextW * dpr);
+      const targetH = Math.round(nextH * dpr);
+      if (
+        nextW === width &&
+        nextH === height &&
+        nextRadius === cachedRadius &&
+        canvas.width === targetW &&
+        canvas.height === targetH
+      ) {
+        return;
+      }
+      width = nextW;
+      height = nextH;
+      cachedRadius = nextRadius;
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
         canvas.height = targetH;
