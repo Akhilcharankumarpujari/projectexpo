@@ -723,7 +723,7 @@ export function LandingPage() {
         </div>
 
         {/* Features & Interactive Innovation Tracks */}
-        <section id="features" className="section-cv mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:py-24">
+        <section id="features" className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:py-24">
           <div className="mx-auto max-w-2xl text-center">
             <span className="inline-block rounded-full bg-navy-soft px-3.5 py-1 text-xs font-bold uppercase tracking-[0.15em] text-navy">
               Why Participate
@@ -851,7 +851,7 @@ export function LandingPage() {
         {/* Requirements & Guidelines */}
         <section
           id="requirements"
-          className="section-cv border-y border-slate-200/80 bg-white py-14 sm:py-20 lg:py-24"
+          className="border-y border-slate-200/80 bg-white py-14 sm:py-20 lg:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="mx-auto max-w-2xl text-center">
@@ -928,7 +928,7 @@ export function LandingPage() {
         </section>
 
         {/* Project Expo 1.0 Photo Gallery */}
-        <section id="gallery" className="section-cv mx-auto max-w-6xl px-4 pb-12 pt-8 sm:px-6 sm:pb-16 sm:pt-14 lg:pb-20 lg:pt-16">
+        <section id="gallery" className="mx-auto max-w-6xl px-4 pb-12 pt-8 sm:px-6 sm:pb-16 sm:pt-14 lg:pb-20 lg:pt-16">
           <div className="mx-auto max-w-2xl text-center">
             <span className="inline-block rounded-full bg-navy-soft px-3.5 py-1 text-xs font-bold uppercase tracking-[0.15em] text-navy">
               Throwback Moments

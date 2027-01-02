@@ -317,18 +317,15 @@
  * ========================================================= */
 @keyframes shine-border {
   0% {
-    background-position: 0% 0%;
-  }
-  50% {
-    background-position: 100% 100%;
+    transform: translate3d(-50%, -50%, 0) rotate(0deg);
   }
   100% {
-    background-position: 0% 0%;
+    transform: translate3d(-50%, -50%, 0) rotate(360deg);
   }
 }
 
 .animate-shine-border {
-  animation: shine-border var(--shine-duration, 10s) infinite linear;
+  animation: shine-border var(--shine-duration, 8s) linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -408,10 +405,4 @@
   .print-only {
     display: block !important;
   }
-}
-
-/* Defer paint/layout for below-the-fold sections without visual change */
-.section-cv {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 560px;
 }
